@@ -79,7 +79,7 @@ struct DXFWriterLayerTests {
         let dxf = try ReferenceDXF(text: DXFWriter.string(dwg))
         let table = try #require(dxf.tableRecords.first { $0.text(2) == "LTYPE" })
         let listed = dxf.tableRecords.filter { $0.type == "LTYPE" }
-        #expect(listed.compactMap { $0.text(2) } == ["CONTINUOUS"])
+        #expect(listed.compactMap { $0.text(2) } == ["ByBlock", "ByLayer", "Continuous"])
         #expect(table.number(70) == Double(listed.count))
     }
 
@@ -101,11 +101,12 @@ struct DXFWriterLayerTests {
             dxf.tableRecords.contains { $0.type == "APPID" && $0.text(2) == "AcAecLayerStandard" })
     }
 
-    @Test("with no layer named there is no application to register")
+    @Test("with no layer named the only application is the ACAD every R2000 file registers")
     func noDescriptions() throws {
         let dxf = try ReferenceDXF(
             text: DXFWriter.string(helper.drawing([entity(group: 0, layer: 2)])))
-        #expect(!dxf.tableRecords.contains { $0.type == "APPID" })
+        #expect(
+            dxf.tableRecords.filter { $0.type == "APPID" }.compactMap { $0.text(2) } == ["ACAD"])
     }
 
     // MARK: handles

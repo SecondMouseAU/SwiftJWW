@@ -61,11 +61,10 @@ struct DXFWriterHeaderTests {
         return Int(text.trimmingCharacters(in: .whitespaces), radix: 16)
     }
 
-    /// The highest handle of the table, block and entity records, or `nil` for none.
-    func highestHandle(_ dxf: ReferenceDXF) -> Int? {
-        let records: [ReferenceDXF.Entity] = dxf.entities + dxf.blockRecords + dxf.tableRecords
-        let handles: [Int] = records.compactMap { handle(of: $0) }
-        return handles.max()
+    /// The highest handle of any record of any section, or `nil` for none.
+    func highestHandle(_ text: String) throws -> Int? {
+        let records = try RawDXF(text: text).records
+        return records.compactMap { $0.handle.flatMap { Int($0, radix: 16) } }.max()
     }
 
     // MARK: the unit and the version
@@ -76,18 +75,26 @@ struct DXFWriterHeaderTests {
         #expect(dxf.header["$INSUNITS"]?[70] == "4")
     }
 
-    @Test("the header declares R12, the version Jw_cad's own export declares")
+    @Test("the header declares R2000, in which ELLIPSE and the unit are native")
     func declaresVersion() throws {
         let dxf = try ReferenceDXF(text: DXFWriter.string(helper.drawing([])))
-        #expect(dxf.header["$ACADVER"]?[1] == "AC1009")
+        #expect(dxf.header["$ACADVER"]?[1] == "AC1015")
     }
 
-    @Test("no record carries a subclass marker, which R12 does not have")
-    func noSubclassMarkers() throws {
+    @Test("the header declares metric, as millimetres are, and not the R12 handle switch")
+    func declaresMetric() throws {
+        let dxf = try ReferenceDXF(text: DXFWriter.string(helper.drawing([])))
+        #expect(dxf.header["$MEASUREMENT"]?[70] == "1")
+        // R13 and later always have handles, and $HANDLING was removed.
+        #expect(dxf.header["$HANDLING"] == nil)
+    }
+
+    @Test("every record but a table's end carries a subclass marker, as R2000 expects")
+    func subclassMarkers() throws {
         let dxf = try ReferenceDXF(text: DXFWriter.string(mixed))
         let records: [ReferenceDXF.Entity] = dxf.entities + dxf.blockRecords + dxf.tableRecords
         #expect(!records.isEmpty)
-        #expect(records.allSatisfy { $0.groups[100] == nil })
+        #expect(records.filter { $0.type != "ENDTAB" }.allSatisfy { $0.groups[100] != nil })
     }
 
     @Test("full size and drawn coordinates are both declared in millimetres")
@@ -102,7 +109,7 @@ struct DXFWriterHeaderTests {
         #expect(full.entities.first?.number(11) == 800)
     }
 
-    @Test("every drawing and every option declares the version, the unit and the handles")
+    @Test("every drawing and every option declares the version, the unit and the seed")
     func anyDrawingAnyOptions() throws {
         let options: [DXFWriter.Options] = [
             .init(), .init(fullSize: true), .init(recoversDimensions: true),
@@ -122,10 +129,10 @@ struct DXFWriterHeaderTests {
                 let dxf = try ReferenceDXF(text: DXFWriter.string(dwg, options: option))
                 let label = "\(name) drawing with \(option)"
                 #expect(dxf.header["$INSUNITS"]?[70] == "4", "\(label)")
-                #expect(dxf.header["$ACADVER"]?[1] == "AC1009", "\(label)")
-                #expect(dxf.header["$HANDLING"]?[70] == "1", "\(label)")
+                #expect(dxf.header["$ACADVER"]?[1] == "AC1015", "\(label)")
+                #expect(dxf.header["$MEASUREMENT"]?[70] == "1", "\(label)")
                 let seed = Int(dxf.header["$HANDSEED"]?[5] ?? "", radix: 16)
-                let highest = highestHandle(dxf)
+                let highest = try highestHandle(DXFWriter.string(dwg, options: option))
                 #expect(seed != nil, "\(label)")
                 #expect((seed ?? 0) > (highest ?? 0), "\(label)")
             }
@@ -146,17 +153,19 @@ struct DXFWriterHeaderTests {
         #expect(blockHandles.count == 6)
         #expect(blockHandles.allSatisfy { $0 < seed })
         #expect((handle(of: dimension) ?? seed) < seed)
-        // The tables take the last handles, and the seed is the one after them.
-        #expect(seed == (highestHandle(dxf) ?? 0) + 1)
+        // The tables' records take the last handles, and the seed is the one after them.
+        #expect(seed == (try highestHandle(output.text) ?? 0) + 1)
     }
 
-    @Test("the seed is above the application record, the last handle of a named layer's tables")
-    func seedAboveApplicationRecord() throws {
+    @Test("the seed is above the dimension style, the last handle of the tables")
+    func seedAboveDimensionStyle() throws {
         let dxf = try ReferenceDXF(text: DXFWriter.string(named))
-        let application = try #require(dxf.tableRecords.first { $0.type == "APPID" })
+        let style = try #require(dxf.tableRecords.first { $0.type == "DIMSTYLE" })
         let seed = Int(dxf.header["$HANDSEED"]?[5] ?? "", radix: 16) ?? 0
-        #expect((handle(of: application) ?? seed) < seed)
-        #expect(handle(of: application) == highestHandle(dxf))
+        // A dimension style keeps its handle in group 105.
+        let handle = Int(style.text(105) ?? "", radix: 16) ?? seed
+        #expect(handle < seed)
+        #expect(seed == handle + 1)
     }
 
     @Test("the file written by write(_:to:) declares it too")
@@ -171,20 +180,25 @@ struct DXFWriterHeaderTests {
 
     // MARK: the rest of the output
 
-    @Test("the header is the first section, after the comment and before the tables")
+    @Test("the header is the first section, after the comment and before the classes")
     func headerFirst() {
-        #expect(sections(DXFWriter.string(mixed)) == ["HEADER", "TABLES", "BLOCKS", "ENTITIES"])
+        #expect(
+            sections(DXFWriter.string(mixed))
+                == ["HEADER", "CLASSES", "TABLES", "BLOCKS", "ENTITIES", "OBJECTS"])
     }
 
-    @Test("the header is these bytes, with the handle after the linetype and layer 0 as the seed")
+    @Test("the header is these bytes, with the seed after the handle of the last table record")
     func headerBytes() {
-        // The linetype has handle 1 and layer 0 handle 2, so 3 is the next free handle.
+        // An empty drawing takes 20 handles for the structure (nine tables, three dictionaries,
+        // two layouts, two block records, and the BLOCK and ENDBLK of each of the two blocks) and
+        // 7 for the table records (three linetypes, layer 0, the text style, ACAD and the
+        // dimension style), so the next free handle is 28, which is 1C.
         let text = DXFWriter.string(helper.drawing([]))
         #expect(
             text.hasPrefix(
-                "999\nSwiftJWW\n0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n"
-                    + "9\n$INSUNITS\n70\n4\n9\n$HANDLING\n70\n1\n9\n$HANDSEED\n5\n3\n"
-                    + "0\nENDSEC\n0\nSECTION\n2\nTABLES\n"))
+                "999\nSwiftJWW\n0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n"
+                    + "9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n9\n$HANDSEED\n5\n"
+                    + "1C\n0\nENDSEC\n0\nSECTION\n2\nCLASSES\n"))
     }
 
     @Test("the sections after the header hold the entities, blocks and layers of the drawing")

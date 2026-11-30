@@ -31,7 +31,8 @@ struct DXFWriterRecoveryTests {
         let d = try #require(dxf.entities.first)
         #expect(d.layer == "0-E")
         #expect(d.text(1) == "800")
-        #expect(d.number(70) == 0)
+        // Type 0, rotated linear, with bit 32 that R13 and later always set.
+        #expect(d.number(70) == 32)
         // The witness lines run up from the dimension line, so the measured points are their far ends.
         #expect(d.number(13) == 0 && d.number(23) == 3)
         #expect(d.number(14) == 10 && d.number(24) == 3)
@@ -55,7 +56,8 @@ struct DXFWriterRecoveryTests {
         let output = DXFWriter.output(dimensions.drawing(sample))
         let dxf = try ReferenceDXF(text: output.text)
         #expect(dxf.entities.map(\.type) == ["LINE", "LINE", "LINE", "POINT", "POINT", "TEXT"])
-        #expect(dxf.blockRecords.isEmpty)
+        // Only the two blocks every R2000 file has: no anonymous block for a dimension.
+        #expect(dxf.blocks.keys.sorted() == ["*Model_Space", "*Paper_Space"])
         #expect(output.report == DXFWriter.Report(appliedScales: [0: 1]))
     }
 

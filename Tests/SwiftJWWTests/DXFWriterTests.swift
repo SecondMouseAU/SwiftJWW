@@ -66,7 +66,8 @@ struct DXFWriterTests {
         let dxf = try read(DXFWriter.string(drawing([record(length: 38.6, label: "1,930")])))
         #expect(dxf.entities.map(\.type) == ["DIMENSION"])
         let d = try #require(dxf.entities.first)
-        #expect(d.number(70) == 0)
+        // Type 0, rotated linear, with bit 32 that R13 and later always set.
+        #expect(d.number(70) == 32)
         #expect(d.text(1) == "1,930")
         #expect(d.number(13) == 0 && d.number(23) == 0.5)
         #expect(d.number(14) == 38.6 && d.number(24) == 0.5)
@@ -86,7 +87,8 @@ struct DXFWriterTests {
         // The dimension line, the text, two witness lines and two arrow points; the measured
         // points are groups 13 and 14, not drawn.
         #expect(members.map(\.type) == ["LINE", "TEXT", "LINE", "LINE", "POINT", "POINT"])
-        let block = try #require(dxf.blockRecords.first { $0.type == "BLOCK" })
+        let block = try #require(
+            dxf.blockRecords.first { $0.type == "BLOCK" && $0.text(2) == name })
         #expect(block.number(70) == 1)
     }
 
@@ -131,7 +133,7 @@ struct DXFWriterTests {
             entity: .dimension(parts: [line(0, 0, 4, 0), text("R5", 2, 1)], layer: 0))
         let dxf = try read(DXFWriter.string(drawing([element])))
         #expect(dxf.entities.map(\.type) == ["LINE", "TEXT"])
-        #expect(dxf.blockRecords.isEmpty)
+        #expect(dxf.blocks.keys.sorted() == ["*Model_Space", "*Paper_Space"])
     }
 
     @Test("a dimension inside a block definition names an anonymous block too")
