@@ -2,10 +2,10 @@
 
 Most recent first, one entry per tagged version. The date is the tag's date in the git history: the
 tagging date for the annotated tags 1.0.0 to 1.2.2, the commit date for the lightweight tags after
-them. Both are in the local time they were recorded in (UTC+10 or UTC+11); for 1.5.0 and 2.0.0 the UTC
-date is the day before. Changes that can stop existing code compiling are called out.
+them. Both are in the local time they were recorded in (UTC+10 or UTC+11); for 1.5.0, 2.0.0 and 2.1.0
+the UTC date is the day before. Changes that can stop existing code compiling are called out.
 
-## Unreleased
+## 2.1.0 (2026-12-01)
 
 **The DXF is R2000 (`AC1015`), with the structure of an R2000 file** ([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
 2.0.0 declared `AC1009` (R12) over three things R12 does not have: `ELLIPSE`, `$INSUNITS` and `\U+XXXX`
