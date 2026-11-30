@@ -17,7 +17,8 @@ document header, then an MFC object array of entities). SwiftJWW reads the geome
 arcs/circles/ellipses, points, and text**), the layer groups with their scales, dimensions and block
 inserts, and converts it to **DXF**.
 
-- Pure Swift, no third-party dependencies.
+- Pure Swift, no third-party dependencies (the tests read the DXF back with
+  [SwiftDXF](https://github.com/SecondMouseAU/SwiftDXF), a dependency of the test target only).
 - Clean-room port of the documented JWW byte layout (the published `jwdatafmt` spec + LibreCAD's
   `jwwlib` as the reference reader). **Validated byte-for-byte** against the reference reader on real
   drawings: identical entity counts and bounding boxes. Also checked against the DXF published beside
@@ -120,8 +121,8 @@ were run, and what each did, is in [Readers run on the DXF](docs/index.md#reader
 (CP932 decoding uses CoreFoundation, which is reliable on Apple platforms; on Linux it falls back and
 Japanese may not decode, but geometry still converts.)
 
-**Layers, handles and recovered dimensions in the DXF.** Each entity has a handle (group 5), and its
-layer is named `<group>-<layer>` in hexadecimal, as Jw_cad names it in its own DXF and DWG export:
+**Layers, handles and recovered dimensions in the DXF.** Each record has a handle (group 5) and an
+owner (group 330), and an entity's layer is named `<group>-<layer>` in hexadecimal, as Jw_cad names it in its own DXF and DWG export:
 layer 14 of layer group 0 is `0-E`. A `LAYER` table lists the layers used, with the JWW layer name
 (such as 寸法) as the description. With `Options.recoversDimensions` each dimension that
 `recoveringDimensions()` rebuilds is written as one `DIMENSION` with its loose pieces in the block it
@@ -137,18 +138,21 @@ part drawn at 1:10 has the bounds of the same part drawn at 1:1, and the measure
 `DIMENSION` is its stated value with no further scale. A block insert scales its position and scale
 factors, so its members follow the group of the insert, not their own.
 
-**Unit and version in the DXF.** A `HEADER` section declares `$INSUNITS` 4 (millimetres), so a
-reader does not have to assume the unit. It is millimetres with or without `fullSize`: with it the
-coordinates are real millimetres (a layer group with no usable scale stays as drawn), and without
-it they are millimetres of paper at the drawn scale (a length times the scale of its layer group is
-the real one). It also declares `$ACADVER` `AC1009` (R12), the version Jw_cad's own export
-declares, with `$HANDLING` 1 and a `$HANDSEED` above every handle, so the handles are valid in R12.
-That names how the file is built, not its content: the writer also emits `ELLIPSE` and `$INSUNITS`,
-which R12 does not have (see [Header and unit](docs/index.md#header-and-unit)). Six readers that read
-its entities were run on such a file (`SwiftDXF`, `ezdxf`, `libdxfrw`, GDAL, OpenSCAD and LibreOffice
-Draw), and each reads the same entities whatever version the file declares, but LibreOffice Draw does
-not draw `ELLIPSE` under any of the nine versions tried. AutoCAD was not run. [Readers run on the
-DXF](docs/index.md#readers-run-on-the-dxf) gives the versions and what each did.
+**Unit and version in the DXF.** A `HEADER` section declares `$INSUNITS` 4 (millimetres) and
+`$MEASUREMENT` 1, so a reader does not have to assume the unit. It is millimetres with or without
+`fullSize`: with it the coordinates are real millimetres (a layer group with no usable scale stays as
+drawn), and without it they are millimetres of paper at the drawn scale (a length times the scale of
+its layer group is the real one). It declares `$ACADVER` `AC1015` (R2000), with a `$HANDSEED` above
+every handle, and the file has the structure `ezdxf`'s notes give for an R13-or-later file: a handle
+and an owner on every record, subclass markers, a `BLOCK_RECORD` for every block, the nine tables, the
+`OBJECTS` section with two layouts and a `CLASSES` section, and little more. `ELLIPSE`, `$INSUNITS` and the `\U+XXXX` text escape are
+native to R2000. Releases up to 2.0.0 declared `AC1009` (R12) over the same entities and those three,
+so `drawing.version` and every handle differ from them (see [Header and
+unit](docs/index.md#header-and-unit)). The output was read by `SwiftDXF`, `ezdxf` (whose audit finds
+nothing), GDAL, OpenSCAD, assimp and LibreOffice Draw, and each reads the same entities as from the
+R12 file, but LibreOffice Draw does not draw `ELLIPSE` under any version. AutoCAD, ODA, BricsCAD and
+eDrawings were not run, so the output is not shown to open in AutoCAD. [Readers run on the
+DXF](docs/index.md#readers-run-on-the-dxf) gives the results.
 
 ## Validation
 

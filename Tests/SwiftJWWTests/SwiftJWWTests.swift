@@ -262,14 +262,10 @@ struct SwiftJWWTests {
                     sweep: 40 * .pi / 180,
                     tilt: .pi / 2, ratio: 1, full: false, layer: 0, color: 1)
             ], counts: .init())
-        let s = DXFWriter.string(dwg)
-        let lines = s.components(separatedBy: "\n")
-        func after(_ code: String) -> Double? {
-            guard let i = lines.firstIndex(of: code) else { return nil }
-            return Double(lines[i + 1])
-        }
-        #expect(abs((after("50") ?? 0) - 100) < 1e-3)
-        #expect(abs((after("51") ?? 0) - 140) < 1e-3)
+        let dxf = try ReferenceDXF(text: DXFWriter.string(dwg))
+        let arc = try #require(dxf.entities.first)
+        #expect(abs((arc.number(50) ?? 0) - 100) < 1e-3)
+        #expect(abs((arc.number(51) ?? 0) - 140) < 1e-3)
     }
 
     /// A JWW with a top-level line, a dimension, a block insert (→ def 7), then a block-definition list

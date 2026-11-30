@@ -81,8 +81,7 @@ struct AttributeTests {
             return
         }
         #expect(abs(angle - .pi / 2) < 1e-12)
-        let lines = DXFWriter.string(dwg).components(separatedBy: "\n")
-        let i = try #require(lines.firstIndex(of: "50"))
-        #expect(abs((Double(lines[i + 1]) ?? 0) - 90) < 1e-3)
+        let text = try #require(try ReferenceDXF(text: DXFWriter.string(dwg)).entities.first)
+        #expect(abs((text.number(50) ?? 0) - 90) < 1e-3)
     }
 }

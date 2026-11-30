@@ -232,28 +232,65 @@ not one of them.
 
 ### Header and unit
 
-The file opens with a `HEADER` section that declares `$ACADVER` `AC1009` (R12), `$INSUNITS` `4`
-(millimetres), `$HANDLING` `1` and `$HANDSEED`. Jw_cad draws in millimetres, so a reader gets the
-unit from the file instead of assuming it, and `SwiftDXF` reports a version instead of an empty one.
+The file opens with a `HEADER` section that declares `$ACADVER` `AC1015` (R2000), `$INSUNITS` `4`
+(millimetres), `$MEASUREMENT` `1` (metric, as millimetres are) and `$HANDSEED`. Jw_cad draws in
+millimetres, so a reader gets the unit from the file instead of assuming it, and `SwiftDXF` reports a
+version instead of an empty one.
 
-`$HANDLING` `1` is what makes the group 5 handles valid in R12, which has them only when it is set.
 `$HANDSEED` is the next handle no record has, in hexadecimal, so it is above every handle in the
 file, the tables' and the blocks' included. It is worked out after the rest of the file is built and
-written before it. `libdxfrw` writes the same pair, and `ezdxf` starts its own handles at the seed:
-without one it warned of non-unique entity handles on drawings with blocks.
+written before it; `ezdxf` starts the handles it adds at the seed, and without one it warned of
+non-unique handles on drawings with blocks. R13 and later always have handles, so the R12 switch `$HANDLING` is not written
+(`ezdxf` lists it for R12 only, and Autodesk's header reference does not have it); 2.0.0 wrote
+`$HANDLING` `1` under `AC1009`.
 
-**What the version does and does not say.** `AC1009` is what Jw_cad's own DXF export declares, and
-it is the version whose structure the file has: R12 has no subclass markers (group 100), and
-neither does the writer, where R13 and later expect them on every record. It does not say the
-content is R12. The writer also emits `ELLIPSE` (R13 and later, and real drawings have them), the
-`$INSUNITS` variable (R2000 and later; an R12 file has none) and `\U+XXXX` text escapes. A reader
-that holds the file to R12 strictly may skip or reject those. None of the readers that were run
-does that: each reader in the table that was run reads the same entities under `AC1009` as under each
-later version it was given ([Readers run on the DXF](#readers-run-on-the-dxf) gives each result).
-One of them, LibreOffice Draw, does not draw `ELLIPSE` under any of the nine versions tried, so
-declaring another version would not help it. AutoCAD was not run. Declaring a later version would
-first need the subclass markers and owner handles on every record, and on each `TABLE` header a
-handle, an owner and a subclass marker.
+**What the version says.** `AC1015` is R2000, and the file has the structure that Autodesk's
+reference and `ezdxf`'s file structure notes give for it (below). The three things R12 does not have
+are native there: `ELLIPSE` (R13 and later), `$INSUNITS` and `$MEASUREMENT` (R2000 and later in
+`ezdxf`'s header table) and the `\U+XXXX` text escape, which writers of R2000 use for a character
+outside the code page of the file (`ezdxf` and LibreCAD's `libdxfrw` both write it at R2000, see
+[Readers run on the DXF](#readers-run-on-the-dxf)). 2.0.0 declared `AC1009`, the version Jw_cad's
+own export declares, with the structure of R12 and those three on top of it
+([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
+
+What R2000 asks of the structure, and what the writer writes for it:
+
+| R2000 asks for | The writer writes |
+|---|---|
+| a handle (5) and an owner (330) on every record, with `$HANDSEED` above them | handles counted in the order the file is built, and the owner of each record ([Layers and handles](#layers-and-handles)) |
+| a subclass marker (100) per class of each record | `AcDbEntity` and the entity's own markers; `AcDbSymbolTable` and `AcDbSymbolTableRecord` with the table record's own; `AcDbBlockBegin` and `AcDbBlockEnd` on `BLOCK` and `ENDBLK` |
+| a `BLOCK_RECORD` for every block, with `*Model_Space` and `*Paper_Space` | one for each block the writer writes, the anonymous `*D<n>` blocks included, and the two default blocks, empty |
+| the tables `VPORT`, `LTYPE`, `LAYER`, `STYLE`, `VIEW`, `UCS`, `APPID`, `DIMSTYLE`, `BLOCK_RECORD`, in that order | all nine, with a handle, owner `0`, `AcDbSymbolTable` and the count on each header; `VPORT`, `VIEW` and `UCS` are empty |
+| `LTYPE` with `ByBlock`, `ByLayer` and `Continuous`; `STYLE` and `DIMSTYLE` with `Standard`; `APPID` with `ACAD`; layer `0` | each of them (`AcAecLayerStandard` is registered too when a layer has a JWW name) |
+| a `DIMENSION` that names its style, and type 32 added (always set in R13 and later) | `3 Standard`, and group 70 of 32 for the rotated linear type 0 |
+| the `OBJECTS` section with the root dictionary and `ACAD_GROUP`, and from R2000 the layouts | the root dictionary with `ACAD_GROUP` (empty) and `ACAD_LAYOUT`, and the `Model` and `Layout1` layouts, each pointing at its block record and named by it |
+| a `CLASSES` section, which may be empty | one class, `LAYOUT`, for the layout objects |
+
+The values of the `Standard` dimension style, of the two layouts (A3 paper, in millimetres) and of
+the `Standard` text style (font file `txt`) are the ones `ezdxf` 1.4.5 writes for them.
+
+**The block of a `DIMENSION`.** A `DIMENSION` names the anonymous block that holds the pieces it was
+drawn from (group 2), and the writer has always written that block. `ezdxf`'s notes on the entity say
+the block is mandatory for AutoCAD ("otherwise AutoCAD will not open the DXF document") and that
+BricsCAD draws the dimension itself when the block is missing, so the file is not short of it under
+R2000. The block holds the Jw_cad lines, points and text, not the dimension picture AutoCAD writes
+(arrow blocks, `MTEXT`), and the writer does not write that picture: what AutoCAD shows for such a
+block is not known, since it was not run. The reader side of the same limit is
+[SwiftDXF#50](https://github.com/SecondMouseAU/SwiftDXF/issues/50), which does not yet give a consumer
+the block name.
+
+**What is checked, and what is not.** The structure above is held by tests that read the raw group
+codes of the output ([Tests of the output](#tests-of-the-output)), and the output of the four real
+drawings passes `ezdxf` 1.4.5's audit with no error and no fix. AutoCAD, ODA, BricsCAD and eDrawings
+were not run, so nothing here is shown to open in AutoCAD. The structure is what Autodesk's DXF
+reference and `ezdxf`'s file structure notes give for a file of R13 or later, and the values of the
+`Standard` styles and of the layouts are those `ezdxf` writes. It is the least those notes list, not
+what `ezdxf` or AutoCAD write: `VPORT` is empty (`ezdxf` writes an `*Active` record), and the writer
+leaves out the `Defpoints` layer, the other entries of the root dictionary with their objects
+(`ACAD_COLOR`, `ACAD_MATERIAL`, `ACAD_MLEADERSTYLE`, `ACAD_MLINESTYLE`, `ACAD_PLOTSETTINGS`,
+`ACAD_PLOTSTYLENAME`, `ACAD_SCALELIST`, `ACAD_TABLESTYLE`, `ACAD_VISUALSTYLE`), the lineweight and
+plot style groups of a layer, the 14 other classes `ezdxf` lists, and the header variables beyond the
+four above. Whether AutoCAD opens the file without them, or repairs it, is not known.
 
 The unit is millimetres whatever the options, and what a coordinate measures differs:
 
@@ -267,9 +304,11 @@ length into a real one. With it, a layer group with no usable scale is still wri
 
 ### Readers run on the DXF
 
-These readers were run on the three things in the output that Autodesk's R12 reference does not
-list: `ELLIPSE`, `$INSUNITS` and `\U+XXXX` text escapes (see [Header and unit](#header-and-unit)). The
-test files were a five-entity file in the writer's format, with `$ACADVER` set to each of `AC1009`,
+These readers were run on the three things in the output of 2.0.0 that Autodesk's R12 reference does
+not list: `ELLIPSE`, `$INSUNITS` and `\U+XXXX` text escapes. That output declared `AC1009`; the
+declared version is `AC1015` now, in which all three are native, and [the same readers on the R2000
+output](#the-r2000-output) follow the results below, which are kept as they were taken. The test
+files were a five-entity file in the writer's format, with `$ACADVER` set to each of `AC1009`,
 `AC1012`, `AC1014`, `AC1015`, `AC1018`, `AC1021`, `AC1024`, `AC1027` and `AC1032`, and the writer's
 output for `ec01`, a TECS drawing with blocks and 25 `ELLIPSE`s. The five-entity file has:
 
@@ -331,31 +370,84 @@ drawing units are not exported for R12. At R12 `libdxfrw` writes an ellipse as a
 them does with a file that declares R12 and holds the three is not known. Inkscape's DXF import was
 read, not run, and LibreCAD itself was not run (only the `libdxfrw` it bundles, and its source).
 
+#### The R2000 output
+
+The same readers were run again on the writer's output with `$ACADVER` `AC1015` and the structure of
+[Header and unit](#header-and-unit), on the five-entity file as the writer writes it now and on the
+four real drawings (`2120`, `dd12`, `eitakyouta_3` and `tecs-blocks/ec01`), each drawn, at full size,
+and each of those with `recoversDimensions` (16 files, 17 with the five-entity one). Each is
+compared with the output of 2.0.0 for the same drawing and options.
+
+| Reader | Result on the R2000 output |
+|---|---|
+| `SwiftDXF` 0.6.1 (ran, in the test suite) | the same entities as under R12: kinds, coordinates, layers, text and the layers and blocks of the writer; `version` is `AC1015`, `insUnits` 4 and `measurement` 1; each rebuilt dimension has the handle of the report as its identity; a dimension names the `Standard` style, which the drawing has |
+| `ezdxf` 1.4.5 (ran, `readfile` and `audit`) | `dxfversion` `AC1015`, `doc.units` 4; no error and no fix on any of the 17 files (the output of 2.0.0 relabelled `AC1015` gave three "invalid table head handle" fixes on each); every entity of the modelspace and of the writer's blocks has the same attributes as under R12 (checked on each of the 17 files, apart from the handle, the owner and, on a `DIMENSION`, its style, type and attachment point); every owner resolves to a block record; `recover.readfile` finds nothing either |
+| GDAL OGR 3.13.3, the copy in QGIS 4.4.0 (ran, `ogrinfo`) | `$ACADVER=AC1015` and `$INSUNITS=4` in the dataset metadata; 6,145 features from `ec01` at full size, as from the R12 file |
+| OpenSCAD 2026.10.11 (ran, `import()` to SVG) | the same SVG as the R12 file, and `TEXT` still not imported |
+| assimp 6.0 (ran, `assimp info`) | the same one mesh of one line from the five-entity file |
+| LibreOffice Draw 26.8.3.1 (ran, headless to SVG) | the SVG is byte-identical to the R12 file's for the five-entity file and for each of the four drawings at full size; **`ELLIPSE` is still not drawn** (the five-entity file's SVG is byte-identical to that of the same file with its two `ELLIPSE`s removed), and the text still reads `寸法 A°` |
+
+`libdxfrw`, Inkscape and LibreCAD were not run again. AutoCAD, ODA, BricsCAD, eDrawings and Shapr3D
+were not run on either output, so nothing is shown to open in AutoCAD. What `libdxfrw` and LibreCAD
+do with an R2000 file is known only from the earlier run, in which both read the same five-entity
+file under `AC1015` as under `AC1009`.
+
 ### Layers and handles
 
 A layer is named `<group>-<layer>` with both numbers in hexadecimal, the convention of Jw_cad's own
 DXF and DWG export: layer 14 of group 0 is `0-E`, and layer 14 of group 1 is `1-E`, so the groups no
-longer share layers. A `TABLES` section holds a `LTYPE` table with `CONTINUOUS` and a `LAYER` table of
-layer `0` and every layer the entities use. A layer that has a JWW name carries it as its
-description, in the `AcAecLayerStandard` extended data AutoCAD keeps layer descriptions in (so
-`0-E` is described as 寸法, "dimensions").
+longer share layers. A `TABLES` section holds the `LAYER` table of layer `0` and every layer the
+entities use, which take the `Continuous` linetype the `LTYPE` table lists with `ByBlock` and
+`ByLayer`. A layer that has a JWW name carries it as its description, in the `AcAecLayerStandard`
+extended data AutoCAD keeps layer descriptions in (so `0-E` is described as 寸法, "dimensions").
+2.0.0 named the linetype `CONTINUOUS`; R2000 files and the readers of them spell it `Continuous`.
 
 `DXFWriter.layerName(group:layer:)` gives the name the writer uses for a JWW layer, so a consumer can
 name the layer of a JWW element the way the DXF does.
 
-Every entity, `BLOCK`, `ENDBLK` and table record has a handle (group 5), in hexadecimal and unique in
-the file. They are counted in the order the file is built (blocks, then entities, then tables), not
-the order it is written in, so the same drawing and options give the same handles.
+Every record has a handle (group 5, or 105 on a `DIMSTYLE`), in hexadecimal and unique in the file:
+the tables, the table records, the blocks, the entities and the objects. They are counted in the
+order the file is built, not the order it is written in, so the same drawing and options give the
+same handles: first those of the structure every file has (the nine tables, the three dictionaries,
+the two layouts, the block records and blocks of model space and paper space), then each block
+definition (its block record, `BLOCK`, members and `ENDBLK`), then the entities, an anonymous
+dimension block taking its handles where its `DIMENSION` is written, and last the records of the
+tables. **Every handle moved from 2.0.0 to this version**, the ones in `Report.recoveredDimensions`
+and `recoveredDimensionPieces` too, which are the handles of the `DIMENSION`s in the same file: a
+consumer that reads the report and the text of one call finds them as before.
 
-A `TABLE` header has no handle: it is `0 TABLE`, `2 <name>` and `70 <count>`. That is the whole
-header in Autodesk's R12 reference, in the R12 output of `libdxfrw` and in the R12 files with
-`$HANDLING` 1 that were checked, and none of the readers tried needs more: `SwiftDXF` 0.6.1, `ezdxf`
-1.4.5 (which gives the header of an R12 file a handle itself when it audits, and does not report
-that as a fix) and `libdxfrw` (LibreCAD's source of November 2026, built and run). A handle before
-the `2` group would hide the tables from readers that expect the name right after `TABLE`:
-`SwiftDXF` read no layers or line types, and `libdxfrw` failed the read. A handle after the name or
-the count did no harm to those readers, but R12 does not call for one. From R13 on, `ezdxf` and
-`libdxfrw` write one there, after the name, and `ezdxf`'s audit reports a header without one.
+Each record names its owner (group 330, after the handle): an entity of the `ENTITIES` section the
+block record of `*Model_Space`, an entity, `BLOCK` or `ENDBLK` of a block the block record of that
+block, a table record its table, a table `0`, a dictionary the root dictionary, and a layout the
+dictionary of layouts. The `BLOCK_RECORD` of `*Model_Space` and `*Paper_Space` name their layouts in
+group 340, and each layout names the block record it shows.
+
+A `TABLE` header is `0 TABLE`, `2 <name>`, `5 <handle>`, `330 0`, `100 AcDbSymbolTable` and `70
+<count>`, with `100 AcDbDimStyleTable` after the count on the `DIMSTYLE` table. The name stays right
+after `TABLE`: a handle before the `2` group would hide the tables from readers that expect the name
+there (`SwiftDXF` read no layers or line types, and `libdxfrw` failed the read, in the run for
+2.0.0). The R12 file of 2.0.0 had no handle on a header, as Autodesk's R12 reference and the R12
+output of `libdxfrw` have it; from R13 on `ezdxf` and `libdxfrw` write one after the name, and
+`ezdxf`'s audit reported a header without one.
+
+### Tests of the output
+
+The tests read the raw group codes of the writer's output (`RawDXF`, which keeps the order of the
+groups of a record) and check what R2000 asks of it (`DXFStructureCheck`): every record has a unique
+handle and `$HANDSEED` is above them; every owner names a record of the right kind (entities in model
+space the `*Model_Space` block record, entities in a block that block's record, table records their
+table, layouts the layout dictionary); every `BLOCK` has a `BLOCK_RECORD` and the reverse; the nine
+tables are there in order with the names R2000 needs and a count that matches; the `OBJECTS` section
+has the root dictionary, `ACAD_GROUP` and both layouts; each record has its subclass markers in order
+and its groups after the marker they belong to. The check also runs on every real drawing in
+`SWIFTJWW_FIXTURES`, written each of the four ways, and tests that break a good file one way at a
+time hold that the check finds each fault.
+
+`SwiftDXF` is a dependency of the test target only. The tests read the output with it as a consumer
+does: the entities, layers, blocks and text are those it read under R12 (the expected values were
+taken from the R12 output of 2.0.0, and the same test passes on it but for the version, `measurement`,
+the `Standard` style, the two default blocks and the linetype names), and the handle of each dimension the report
+lists is the identity `SwiftDXF` gives the `DIMENSION` it reads.
 
 ### Dimension records
 

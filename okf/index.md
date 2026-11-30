@@ -4,7 +4,7 @@ title: SwiftJWW
 resource: https://github.com/SecondMouseAU/SwiftJWW
 tags: [jww, jw_cad, dxf, 2d, import, swift]
 description: Native-Swift reader for JWW (Jw_cad) 2D drawings plus a jww2dxf converter.
-timestamp: 2026-06-25
+timestamp: 2026-11-30
 ---
 
 # SwiftJWW
@@ -18,7 +18,8 @@ LibreCAD's `jwwlib`.
 ## Role in the ecosystem
 
 - **Cluster:** kernel
-- **Depends on:** nothing (leaf, pure Swift)
+- **Depends on:** nothing (leaf, pure Swift; the tests read the DXF back with SwiftDXF, a
+  test-target dependency only)
 - **Feeds products:** 2D-drawing import for the OCCTSwift CAD I/O stack (e.g. OCCTSwiftIO's JWW path)
 
 ## Components
