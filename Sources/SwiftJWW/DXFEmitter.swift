@@ -4,16 +4,34 @@ import Foundation
 struct DXFEmitter {
     let drawing: JWW.Drawing
     let options: DXFWriter.Options
+    /// The records every file has and the handles they took before any entity.
+    let structure: DXFStructure
     /// The anonymous blocks of the dimensions written so far, as DXF text.
     var anonymousBlocks: [String] = []
     /// The layers written so far, by name, each with the JWW layer name it stands for.
     var layers: [String: String] = [:]
-    private var nextHandle = 1
+    /// The block records of the blocks written so far, in the order of the `BLOCK_RECORD` table.
+    var blockRecords: [(name: String, handle: String, layout: String)] = []
+    /// The handle of the block record of the space or block being written, which owns its entities.
+    var owner: String
+    private var handles = DXFHandles()
 
     init(drawing: JWW.Drawing, options: DXFWriter.Options) {
         self.drawing = drawing
         self.options = options
+        var handles = DXFHandles()
+        let structure = DXFStructure(handles: &handles)
+        self.handles = handles
+        self.structure = structure
+        owner = structure.modelRecord
+        blockRecords = [
+            (name: "*Model_Space", handle: structure.modelRecord, layout: structure.modelLayout),
+            (name: "*Paper_Space", handle: structure.paperRecord, layout: structure.paperLayout),
+        ]
     }
+
+    /// A group code and its value as DXF text.
+    static func group(_ code: Int, _ value: String) -> String { "\(code)\n\(value)\n" }
 
     /// The factor an element's coordinates are multiplied by: its layer group's scale when writing
     /// full size and the group is known, otherwise 1.
@@ -30,13 +48,10 @@ struct DXFEmitter {
     }
 
     /// The next handle (group 5), in hexadecimal, which no record has yet.
-    var nextHandleText: String { String(nextHandle, radix: 16, uppercase: true) }
+    var nextHandleText: String { handles.nextText }
 
     /// The next handle (group 5), in hexadecimal.
-    mutating func handle() -> String {
-        defer { nextHandle += 1 }
-        return nextHandleText
-    }
+    mutating func handle() -> String { handles.take() }
 
     /// The name of the DXF layer for a JWW layer group and layer, which it records as used.
     mutating func layerName(group: Int, layer: Int) -> String {
@@ -50,18 +65,7 @@ struct DXFEmitter {
         return name
     }
 
-    // MARK: blocks and elements
-
-    /// Writes a block definition as a `BLOCK` named `BLK<number>`, its members as they are drawn.
-    ///
-    /// The scale of a full-size drawing is carried by the insert, not by the members.
-    mutating func emitBlock(_ def: JWW.BlockDef, into s: inout String) {
-        let name = "BLK\(def.number)"
-        s += "0\nBLOCK\n5\n\(handle())\n8\n0\n2\n\(name)\n70\n0\n10\n0.0\n20\n0.0\n30\n0.0\n"
-        s += "3\n\(name)\n"
-        for member in def.elements { emit(member, scale: 1, into: &s) }
-        s += "0\nENDBLK\n5\n\(handle())\n8\n0\n"
-    }
+    // MARK: elements
 
     /// Writes an element with its coordinates multiplied by `scale`.
     ///
@@ -95,17 +99,21 @@ struct DXFEmitter {
         }
         let deg = 180.0 / Double.pi
         func aci(_ c: Int) -> String { DXFWriter.aci(c) }
-        /// The first groups every entity has: its type, handle, layer and colour.
-        func head(_ type: String, _ layer: Int, _ color: Int) {
+        /// The first groups every entity has: its type, handle, owner, layer and colour, and the
+        /// marker of the subclass that follows them.
+        func head(_ type: String, _ layer: Int, _ color: Int, subclass: String) {
             p(0, type)
             p(5, handle())
+            p(330, owner)
+            p(100, "AcDbEntity")
             p(8, layerName(group: group, layer: layer))
             p(62, aci(color))
+            p(100, subclass)
         }
 
         switch e {
         case .line(let a, let b, let layer, let color):
-            head("LINE", layer, color)
+            head("LINE", layer, color, subclass: "AcDbLine")
             p(10, num(a.x))
             p(20, num(a.y))
             p(30, "0.0")
@@ -117,17 +125,18 @@ struct DXFEmitter {
             let c, let r, let start, let sweep, let tilt, let ratio, let full, let layer, let color):
             if abs(ratio - 1) < 1e-9 {  // circle / circular arc
                 if full || abs(abs(sweep) - 2 * .pi) < 1e-6 {
-                    head("CIRCLE", layer, color)
+                    head("CIRCLE", layer, color, subclass: "AcDbCircle")
                     p(10, num(c.x))
                     p(20, num(c.y))
                     p(30, "0.0")
                     p(40, num(r))
                 } else {
-                    head("ARC", layer, color)
+                    head("ARC", layer, color, subclass: "AcDbCircle")
                     p(10, num(c.x))
                     p(20, num(c.y))
                     p(30, "0.0")
                     p(40, num(r))
+                    p(100, "AcDbArc")
                     // JWW angles are measured from the tilt axis, DXF angles from the x axis in
                     // degrees, in [0, 360).
                     let ends = JWW.Entity.counterClockwiseEnds(start: tilt + start, sweep: sweep)
@@ -135,7 +144,7 @@ struct DXFEmitter {
                     p(51, num(normDeg(ends.end * deg)))
                 }
             } else {  // ellipse / elliptical arc
-                head("ELLIPSE", layer, color)
+                head("ELLIPSE", layer, color, subclass: "AcDbEllipse")
                 // DXF puts the major axis in group 11 and allows a ratio of at most 1. JWW takes
                 // the axis along its tilt as the radius and scales the other by the ratio, so a
                 // ratio above 1 makes the perpendicular axis the longer one. That axis becomes the
@@ -165,22 +174,24 @@ struct DXFEmitter {
             }
 
         case .point(let at, let layer, let color):
-            head("POINT", layer, color)
+            head("POINT", layer, color, subclass: "AcDbPoint")
             p(10, num(at.x))
             p(20, num(at.y))
             p(30, "0.0")
 
         case .text(let at, let height, _, let angleRad, let string, let layer, let color):
-            head("TEXT", layer, color)
+            head("TEXT", layer, color, subclass: "AcDbText")
             p(10, num(at.x))
             p(20, num(at.y))
             p(30, "0.0")
             p(40, num(height > 0 ? height : 2.5))
             p(1, DXFWriter.dxfText(string))
             if abs(angleRad) > 1e-9 { p(50, num(angleRad * deg)) }
+            // R2000 closes a TEXT with a second marker, ahead of the vertical alignment it omits.
+            p(100, "AcDbText")
 
         case .insert(let def, let at, let scaleX, let scaleY, let rotationRad, let layer, let color):
-            head("INSERT", layer, color)
+            head("INSERT", layer, color, subclass: "AcDbBlockReference")
             p(2, "BLK\(def)")
             p(10, num(at.x))
             p(20, num(at.y))

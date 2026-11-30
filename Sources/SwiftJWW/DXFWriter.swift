@@ -4,13 +4,15 @@ import Foundation
 ///
 /// Maps JWW entities to DXF: line→`LINE`, full circle→`CIRCLE`, circular arc→`ARC`,
 /// elliptical arc→`ELLIPSE`, point→`POINT`, text→`TEXT`, block insert→`INSERT`, and a dimension
-/// record with its measured points→`DIMENSION`. Each entity has a handle (group 5), and its layer is
+/// record with its measured points→`DIMENSION`. Each record has a handle (group 5), and its layer is
 /// named `<group>-<layer>` in hexadecimal, as Jw_cad names it in its own DXF and DWG export: layer
 /// 14 of group 0 is `0-E`.
 ///
-/// The `HEADER` declares `$ACADVER` `AC1009` (R12) and `$INSUNITS` 4, millimetres;
-/// ``Options/fullSize`` says which millimetres. The package's `docs/index.md` ("Readers run on the
-/// DXF") lists the readers the output was run through and what each did.
+/// The `HEADER` declares `$ACADVER` `AC1015` (R2000) and `$INSUNITS` 4, millimetres;
+/// ``Options/fullSize`` says which millimetres. The file has the structure R2000 asks of one: owners
+/// and subclass markers on every record, block records, the nine tables, layouts. The package's
+/// `docs/index.md` ("Header and unit") says what is written and which readers were run on it;
+/// AutoCAD was not one.
 public enum DXFWriter {
 
     /// What the writer does beyond copying each entity as it is drawn.
@@ -142,12 +144,12 @@ public enum DXFWriter {
         let tables = emitter.tables()
         var s = "999\nSwiftJWW\n"
         s += header(handseed: emitter.nextHandleText)
+        s += DXFEmitter.classes
         s += tables
-        if !blocks.isEmpty || !emitter.anonymousBlocks.isEmpty {
-            s += "0\nSECTION\n2\nBLOCKS\n" + blocks + emitter.anonymousBlocks.joined()
-            s += "0\nENDSEC\n"
-        }
-        s += "0\nSECTION\n2\nENTITIES\n" + entities + "0\nENDSEC\n0\nEOF\n"
+        s += "0\nSECTION\n2\nBLOCKS\n" + emitter.defaultBlocks() + blocks
+        s += emitter.anonymousBlocks.joined() + "0\nENDSEC\n"
+        s += "0\nSECTION\n2\nENTITIES\n" + entities + "0\nENDSEC\n"
+        s += emitter.objects() + "0\nEOF\n"
         return Output(text: s, report: report)
     }
 

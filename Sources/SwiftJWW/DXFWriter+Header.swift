@@ -1,17 +1,21 @@
 import Foundation
 
 extension DXFWriter {
-    /// The `$ACADVER` the `HEADER` declares: R12, which is what Jw_cad's own DXF export declares.
-    static let versionName = "AC1009"
+    /// The `$ACADVER` the `HEADER` declares: R2000, in which `ELLIPSE`, `$INSUNITS` and the
+    /// `\U+XXXX` text escape are all native.
+    static let versionName = "AC1015"
 
     /// The `$INSUNITS` code the `HEADER` declares: 4, millimetres.
     static let insertionUnits = 4
 
-    /// The `HEADER` section: the version, the length unit of the coordinates, and that entities
-    /// have handles, with `handseed` (hexadecimal) as the next one free.
+    /// The `$MEASUREMENT` value the `HEADER` declares: 1, metric, as millimetres are.
+    static let measurement = 1
+
+    /// The `HEADER` section: the version, the length unit of the coordinates and that it is metric,
+    /// with `handseed` (hexadecimal) as the next handle free.
     static func header(handseed: String) -> String {
         "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\n\(versionName)\n"
-            + "9\n$INSUNITS\n70\n\(insertionUnits)\n9\n$HANDLING\n70\n1\n"
+            + "9\n$INSUNITS\n70\n\(insertionUnits)\n9\n$MEASUREMENT\n70\n\(measurement)\n"
             + "9\n$HANDSEED\n5\n\(handseed)\n0\nENDSEC\n"
     }
 }

@@ -22,17 +22,24 @@ extension DXFEmitter {
         let dimensionHandle = handle()
         p(0, "DIMENSION")
         p(5, dimensionHandle)
+        p(330, owner)
+        p(100, "AcDbEntity")
         p(8, layerName(group: group, layer: layer))
         p(62, DXFWriter.aci(color))
+        p(100, "AcDbDimension")
         p(2, name)
+        p(3, DXFEmitter.dimensionStyleName)
         p(10, num(d.onLine.x))
         p(20, num(d.onLine.y))
         p(30, "0.0")
         p(11, num(d.labelAt.x))
         p(21, num(d.labelAt.y))
         p(31, "0.0")
-        p(70, "0")
+        // R13 and later always set bit 32 of the type; the type itself is 0, rotated linear.
+        p(70, "32")
+        p(71, "5")  // the text is attached at its middle
         p(1, DXFWriter.dxfText(d.label))
+        p(100, "AcDbAlignedDimension")
         p(13, num(d.first.x))
         p(23, num(d.first.y))
         p(33, "0.0")
@@ -40,11 +47,12 @@ extension DXFEmitter {
         p(24, num(d.second.y))
         p(34, "0.0")
         p(50, num(angle))
+        p(100, "AcDbRotatedDimension")
 
-        var block = "0\nBLOCK\n5\n\(handle())\n8\n0\n2\n\(name)\n70\n1\n"
-        block += "10\n0.0\n20\n0.0\n30\n0.0\n3\n\(name)\n"
+        var block = ""
+        let outer = beginBlock(name, flags: 1, into: &block)
         for member in members { emit(member, group: group, into: &block) }
-        block += "0\nENDBLK\n5\n\(handle())\n8\n0\n"
+        endBlock(restoring: outer, into: &block)
         anonymousBlocks.append(block)
         return dimensionHandle
     }
