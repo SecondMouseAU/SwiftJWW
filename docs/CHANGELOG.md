@@ -7,7 +7,7 @@ date is the day before. Changes that can stop existing code compiling are called
 
 ## Unreleased
 
-**The DXF is R2000 (`AC1015`), in what it holds as well as in the name** ([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
+**The DXF is R2000 (`AC1015`), with the structure of an R2000 file** ([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
 2.0.0 declared `AC1009` (R12) over three things R12 does not have: `ELLIPSE`, `$INSUNITS` and `\U+XXXX`
 text escapes. The writer now declares `AC1015`, where all three are native, and writes the structure
 of an R2000 file. No public API changes: `DXFWriter`, `Options`, `Report` and `jww2dxf` keep their
@@ -56,7 +56,9 @@ version in its documentation (`AC1009`) is out of date.
 
 AutoCAD, ODA, BricsCAD and eDrawings were not run, so the output is not shown to open in AutoCAD. The
 structure is held by tests on the raw group codes (`DXFStructureCheck`) and follows Autodesk's DXF
-reference and `ezdxf`'s file structure notes. `SwiftDXF` is now a dependency of the test target only
+reference and `ezdxf`'s file structure notes, which is the least they list: the `VPORT` table is empty
+and the root dictionary has only `ACAD_GROUP` and `ACAD_LAYOUT` (`docs/index.md` lists what `ezdxf`
+writes that this does not). `SwiftDXF` is now a dependency of the test target only
 (`.upToNextMinor(from: "0.6.1")`); the library and `jww2dxf` still depend on nothing, and a package that
 depends on SwiftJWW does not resolve it.
 

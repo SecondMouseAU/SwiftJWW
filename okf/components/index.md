@@ -13,17 +13,17 @@ timestamp: 2026-11-30
   ellipses, points, text, block inserts, dimensions) with their layer group, line type and colour,
   reads the layer groups with their scales, expands blocks, counts the solid fills it skips (at the
   top level and in each block definition), reads or recovers dimensions as one object, and converts
-  the drawing to DXF. The DXF is R2000 (`$ACADVER` `AC1015`; 2.0.0 and earlier declared R12): a
-  `HEADER` with `$INSUNITS` 4 (millimetres: real ones with full-size coordinates, paper ones at the
-  drawn scale without), `$MEASUREMENT` 1 and a `$HANDSEED`; a `CLASSES` section; the nine tables
-  with their `BLOCK_RECORD`s; handles, owners and subclass markers on every record; layers named
-  `<group>-<layer>` in hexadecimal with a `LAYER` table; dimension records as `DIMENSION` entities;
-  an `OBJECTS` section with two layouts; and options to write full-size coordinates and to write
-  recovered dimensions as `DIMENSION`s, with a report of them. Tests check the structure on the raw
-  group codes, and `ezdxf` 1.4.5's audit finds nothing; every reader that was run reads the same
-  entities as from the R12 file, but LibreOffice Draw does not draw `ELLIPSE` under any version, and
-  AutoCAD, ODA, BricsCAD and eDrawings were not run (`docs/index.md`, "Header and unit" and "Readers
-  run on the DXF").
+  the drawing to DXF. The DXF is R2000 (`$ACADVER` `AC1015`; 2.0.0 and earlier declared R12), with
+  the least structure `ezdxf`'s notes list for one: a `HEADER` with `$INSUNITS` 4 (millimetres: real
+  ones with full-size coordinates, paper ones at the drawn scale without), `$MEASUREMENT` 1 and a
+  `$HANDSEED`; a `CLASSES` section; the nine tables with their `BLOCK_RECORD`s; handles, owners and
+  subclass markers on every record; layers named `<group>-<layer>` in hexadecimal with a `LAYER`
+  table; dimension records as `DIMENSION` entities; an `OBJECTS` section with two layouts; and
+  options to write full-size coordinates and to write recovered dimensions as `DIMENSION`s, with a
+  report of them. Tests check the structure on the raw group codes, and `ezdxf` 1.4.5's audit finds
+  nothing; every reader that was run reads the same entities as from the R12 file, but LibreOffice
+  Draw does not draw `ELLIPSE` under any version, and AutoCAD, ODA, BricsCAD and eDrawings were not
+  run (`docs/index.md`, "Header and unit" and "Readers run on the DXF").
 - **`JWW.RecoveredDimension`** (in `SwiftJWW`): a dimension rebuilt from loose pieces, with its
   `pieces` (each element it was built from and its role) as the stored source of truth.
   `elementIndices` is computed from `pieces`; it was a settable stored `var` in 1.5.0, so assigning

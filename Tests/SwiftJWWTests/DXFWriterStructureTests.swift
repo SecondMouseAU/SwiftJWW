@@ -103,9 +103,10 @@ struct DXFWriterStructureTests {
             #expect(record.owner == owner, "\(record.type) in \(owner ?? "no block")")
             checked += 1
         }
-        // *Model_Space, *Paper_Space, BLK1, BLK2 and two dimension blocks, each BLOCK and ENDBLK,
-        // and the members: two lines, an insert and two dimensions' pieces.
-        #expect(checked > 12)
+        // A BLOCK and an ENDBLK for each of *Model_Space, *Paper_Space, BLK1, BLK2 and two dimension
+        // blocks (12), and the members: BLK1's line, BLK2's insert and dimension, and six pieces
+        // in each dimension block (15).
+        #expect(checked == 27)
         let names = Set(table.compactMap(\.name))
         #expect(names == ["*Model_Space", "*Paper_Space", "BLK1", "BLK2", "*D1", "*D2"])
     }
@@ -391,6 +392,107 @@ struct DXFWriterStructureTests {
         }
         #expect(found.contains { $0.contains("$HANDLING") })
         #expect(found.contains { $0.contains("AC1015") })
+    }
+
+    /// Sets the first group `code` of the first record `type` of `section` to `value`.
+    func set(
+        _ dxf: inout RawDXF, _ type: String, in section: String, name: String? = nil, code: Int,
+        to value: String
+    ) {
+        let record = index(of: type, section: section, in: dxf, name: name)
+        if let group = dxf.records[record].groups.firstIndex(where: { $0.code == code }) {
+            dxf.records[record].groups[group].value = value
+        }
+    }
+
+    @Test("a block member, a BLOCK and an ENDBLK owned by another record are found")
+    func badBlockOwners() throws {
+        let member = try mutate {
+            set(&$0, "LINE", in: "BLOCKS", code: 330, to: "FFFF")
+        }
+        #expect(member.contains { $0.contains("LINE") && $0.contains("in BLK1 is owned by") })
+        let begin = try mutate {
+            set(&$0, "BLOCK", in: "BLOCKS", name: "BLK1", code: 330, to: "FFFF")
+        }
+        #expect(begin.contains { $0.contains("BLOCK BLK1 is not owned by its block record") })
+        let end = try mutate {
+            set(&$0, "ENDBLK", in: "BLOCKS", code: 330, to: "FFFF")
+        }
+        #expect(end.contains { $0.contains("the ENDBLK of") })
+    }
+
+    @Test("a table record, and a table, with the wrong owner are found")
+    func badTableOwners() throws {
+        let record = try mutate { set(&$0, "LAYER", in: "TABLES", code: 330, to: "FFFF") }
+        #expect(record.contains { $0.contains("is not owned by its table") })
+        let table = try mutate {
+            set(&$0, "TABLE", in: "TABLES", name: "LAYER", code: 330, to: "FFFF")
+        }
+        #expect(table.contains { $0.contains("the LAYER table is owned by FFFF") })
+    }
+
+    @Test("a layout with the wrong owner, or one its block record does not name, is found")
+    func badLayoutLinks() throws {
+        let owner = try mutate { set(&$0, "LAYOUT", in: "OBJECTS", code: 330, to: "FFFF") }
+        #expect(owner.contains { $0.contains("is not owned by ACAD_LAYOUT") })
+        // The block record of model space names the layout of paper space instead.
+        let paper = try good().records(in: "OBJECTS").filter { $0.type == "LAYOUT" }.last?.handle
+        let link = try mutate {
+            set(
+                &$0, "BLOCK_RECORD", in: "TABLES", name: "*Model_Space", code: 340,
+                to: paper ?? "")
+        }
+        #expect(link.contains { $0.contains("does not name it") })
+    }
+
+    @Test("a layer or a linetype that the tables do not have is found")
+    func unknownLayerAndLinetype() throws {
+        let layer = try mutate { set(&$0, "LINE", in: "ENTITIES", code: 8, to: "NOPE") }
+        #expect(layer.contains { $0.contains("is on layer NOPE, not in LAYER") })
+        let named = try mutate { set(&$0, "LAYER", in: "TABLES", name: "0-0", code: 6, to: "Nope") }
+        #expect(named.contains { $0.contains("names linetype Nope, which is not in LTYPE") })
+        let entity = try mutate {
+            let i = index(of: "LINE", section: "ENTITIES", in: $0)
+            $0.records[i].groups.append(.init(code: 6, value: "Nope"))
+        }
+        #expect(entity.contains { $0.contains("has linetype Nope, not in LTYPE") })
+    }
+
+    @Test("a dictionary entry that names no object is found")
+    func dictionaryEntryOfNothing() throws {
+        let found = try mutate {
+            let i = index(of: "DICTIONARY", section: "OBJECTS", in: $0)
+            if let group = $0.records[i].groups.firstIndex(where: { $0.code == 350 }) {
+                $0.records[i].groups[group].value = "FFFF"
+            }
+        }
+        #expect(found.contains { $0.contains("names a missing object") })
+    }
+
+    @Test("tables out of order, and a table that is not closed, are found")
+    func tableOrderAndEnd() throws {
+        let order = try mutate { dxf in
+            let view = index(of: "TABLE", section: "TABLES", in: dxf, name: "VIEW")
+            let ucs = index(of: "TABLE", section: "TABLES", in: dxf, name: "UCS")
+            dxf.records[view].groups[0].value = "UCS"
+            dxf.records[ucs].groups[0].value = "VIEW"
+        }
+        #expect(order.contains { $0.contains("tables are") })
+        let end = try mutate { dxf in
+            if let i = dxf.records.lastIndex(where: { $0.type == "ENDTAB" }) {
+                dxf.records.remove(at: i)
+            }
+        }
+        #expect(end.contains { $0.contains("ENDTAB") })
+    }
+
+    @Test("a record of a kind the check has no markers for is found")
+    func unknownKind() throws {
+        let found = try mutate { dxf in
+            let i = index(of: "LINE", section: "ENTITIES", in: dxf)
+            dxf.records[i].type = "SPLINE"
+        }
+        #expect(found.contains { $0.contains("no markers are known for") })
     }
 
     @Test("text that is not a DXF is refused, not read as a shorter file")

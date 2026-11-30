@@ -244,12 +244,15 @@ non-unique handles on drawings with blocks. R13 and later always have handles, s
 (`ezdxf` lists it for R12 only, and Autodesk's header reference does not have it); 2.0.0 wrote
 `$HANDLING` `1` under `AC1009`.
 
-**What the version says.** `AC1015` is R2000, and the file is R2000 in what it holds as well as in
-the name. The three things R12 does not have are native there: `ELLIPSE` (R13 and later), `$INSUNITS`
-and `$MEASUREMENT` (R2000 and later in `ezdxf`'s header table) and the `\U+XXXX` text escape, which
-is how a file in one Windows code page, as R2000 is, holds a character the page lacks (`ezdxf`'s own
-R2000 writer produces it). 2.0.0 declared `AC1009`, the version Jw_cad's own export declares, with
-the structure of R12 and those three on top of it ([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
+**What the version says.** `AC1015` is R2000, and the file has the structure that Autodesk's
+reference and `ezdxf`'s file structure notes give for it (below). The three things R12 does not have
+are native there: `ELLIPSE` (R13 and later), `$INSUNITS` and `$MEASUREMENT` (R2000 and later in
+`ezdxf`'s header table) and the `\U+XXXX` text escape, which writers of R2000 use for a character
+outside the code page of the file (`ezdxf` and LibreCAD's `libdxfrw` both write it at R2000, see
+[Readers run on the DXF](#readers-run-on-the-dxf)). 2.0.0 declared `AC1009`, the version Jw_cad's
+own export declares, with the structure of R12 and those three on top of it
+([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
+
 What R2000 asks of the structure, and what the writer writes for it:
 
 | R2000 asks for | The writer writes |
@@ -277,12 +280,17 @@ block is not known, since it was not run. The reader side of the same limit is
 the block name.
 
 **What is checked, and what is not.** The structure above is held by tests that read the raw group
-codes of the output ([Tests of the output](#tests-of-the-output)), and the output of the four real drawings passes `ezdxf`
-1.4.5's audit with no error and no fix. AutoCAD, ODA, BricsCAD and eDrawings were not run, so nothing
-here is shown to open in AutoCAD: the structure follows Autodesk's DXF reference and the file
-structure notes of `ezdxf`, which are what AutoCAD reads, and the records written for the tables and
-the layouts are those `ezdxf` writes. A reader that holds the file to the version it declares now
-finds what that version asks for; whether AutoCAD does is not known.
+codes of the output ([Tests of the output](#tests-of-the-output)), and the output of the four real
+drawings passes `ezdxf` 1.4.5's audit with no error and no fix. AutoCAD, ODA, BricsCAD and eDrawings
+were not run, so nothing here is shown to open in AutoCAD. The structure is what Autodesk's DXF
+reference and `ezdxf`'s file structure notes give for a file of R13 or later, and the values of the
+`Standard` styles and of the layouts are those `ezdxf` writes. It is the least those notes list, not
+what `ezdxf` or AutoCAD write: `VPORT` is empty (`ezdxf` writes an `*Active` record), and the writer
+leaves out the `Defpoints` layer, the other entries of the root dictionary with their objects
+(`ACAD_COLOR`, `ACAD_MATERIAL`, `ACAD_MLEADERSTYLE`, `ACAD_MLINESTYLE`, `ACAD_PLOTSETTINGS`,
+`ACAD_PLOTSTYLENAME`, `ACAD_SCALELIST`, `ACAD_TABLESTYLE`, `ACAD_VISUALSTYLE`), the lineweight and
+plot style groups of a layer, the 14 other classes `ezdxf` lists, and the header variables beyond the
+four above. Whether AutoCAD opens the file without them, or repairs it, is not known.
 
 The unit is millimetres whatever the options, and what a coordinate measures differs:
 

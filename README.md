@@ -143,9 +143,9 @@ factors, so its members follow the group of the insert, not their own.
 `fullSize`: with it the coordinates are real millimetres (a layer group with no usable scale stays as
 drawn), and without it they are millimetres of paper at the drawn scale (a length times the scale of
 its layer group is the real one). It declares `$ACADVER` `AC1015` (R2000), with a `$HANDSEED` above
-every handle, and the file has the structure R2000 asks of one: a handle and an owner on every
-record, subclass markers, a `BLOCK_RECORD` for every block, the nine tables, the `OBJECTS` section
-with two layouts and a `CLASSES` section. `ELLIPSE`, `$INSUNITS` and the `\U+XXXX` text escape are
+every handle, and the file has the structure `ezdxf`'s notes give for an R13-or-later file: a handle
+and an owner on every record, subclass markers, a `BLOCK_RECORD` for every block, the nine tables, the
+`OBJECTS` section with two layouts and a `CLASSES` section, and little more. `ELLIPSE`, `$INSUNITS` and the `\U+XXXX` text escape are
 native to R2000. Releases up to 2.0.0 declared `AC1009` (R12) over the same entities and those three,
 so `drawing.version` and every handle differ from them (see [Header and
 unit](docs/index.md#header-and-unit)). The output was read by `SwiftDXF`, `ezdxf` (whose audit finds

@@ -237,14 +237,18 @@ struct DXFWriterReaderTests {
                     Issue.record("\(handle): \(piece.role) is written as \(summary(member))")
                 }
             }
-            // The value text is written where the element is.
-            let value = try #require(pieces.first { $0.role == .valueText })
-            if case .text(let at, _, _, _, let string, _, _) = dwg.elements[value.index].entity,
-                let member = block.entities.first(where: { $0.isText })
-            {
-                #expect(summary(member).contains(p(DXF.Point(at.x, at.y, 0))))
-                #expect(summary(member).hasSuffix(string))
+            // The value text is written where the element is, as the entity of its place in the block.
+            let place = try #require(pieces.firstIndex { $0.role == .valueText })
+            guard
+                case .text(let at, _, _, _, let string, _, _) =
+                    dwg.elements[pieces[place].index].entity
+            else {
+                Issue.record("\(handle): the value text piece is not a text element")
+                continue
             }
+            let member = block.entities[place]
+            #expect(summary(member).contains(p(DXF.Point(at.x, at.y, 0))), "\(handle)")
+            #expect(summary(member).hasSuffix(string), "\(handle)")
         }
     }
 
