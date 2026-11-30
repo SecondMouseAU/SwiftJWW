@@ -7,17 +7,66 @@ date is the day before. Changes that can stop existing code compiling are called
 
 ## Unreleased
 
-Documentation only, with no change to the API or to the DXF written: `docs/index.md` now says which
-readers were run on the three things in the output that Autodesk's R12 reference does not list
-(`ELLIPSE`, `$INSUNITS` and `\U+XXXX` text escapes) and what each did, including that LibreOffice
-Draw does not draw `ELLIPSE` under any of the nine versions tried
-([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46),
-[#47](https://github.com/SecondMouseAU/SwiftJWW/issues/47)). The install snippets in the README and
-`docs/index.md` now say `from: "2.0.0"`, where `from: "1.0.0"` stays on 1.x
+**The DXF is R2000 (`AC1015`), in what it holds as well as in the name** ([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
+2.0.0 declared `AC1009` (R12) over three things R12 does not have: `ELLIPSE`, `$INSUNITS` and `\U+XXXX`
+text escapes. The writer now declares `AC1015`, where all three are native, and writes the structure
+of an R2000 file. No public API changes: `DXFWriter`, `Options`, `Report` and `jww2dxf` keep their
+signatures, the same entities are written with the same coordinates, layers and text, and there is one
+output (no option writes R12). The text of every DXF changes:
+
+- `$ACADVER` is `AC1015`, so SwiftDXF's `drawing.version` is `AC1015` where it was `AC1009`.
+  `$INSUNITS` 4 and `$HANDSEED` stay. `$HANDLING` is not written, since R13 and later always have
+  handles (`ezdxf` lists it for R12 only), and `$MEASUREMENT` 1 (metric) is, beside the unit.
+- **Every handle moved**, those in `Report.recoveredDimensions` and `recoveredDimensionPieces` too. They
+  are still the handles of the `DIMENSION`s in the same text, so a consumer that reads the report and
+  the text of one call matches them as before (the handle is the identity SwiftDXF gives a `DIMENSION`),
+  but a handle kept from an earlier output names nothing in this one. The count now starts with the
+  records every file has (the nine tables, the three dictionaries, the two layouts, model space and
+  paper space), then the blocks, the entities, and last the records of the tables.
+- Every record has an owner (group 330) and its subclass markers (group 100): the 13 kinds that had a
+  handle (the eight entities, `BLOCK`, `ENDBLK` and the `LTYPE`, `LAYER` and `APPID` records) gain
+  these, and a `TABLE` header, which had none, has a handle, owner `0` and `AcDbSymbolTable`. A
+  `DIMENSION` has type 32 where it had 0 (bit 32 is always set from R13 on),
+  names the `Standard` dimension style, and has attachment point 5.
+- New records: a `BLOCK_RECORD` for every block (`*Model_Space`, `*Paper_Space`, each `BLK<n>` and each
+  `*D<n>`), `STYLE` and `DIMSTYLE` `Standard`, `LTYPE` `ByBlock` and `ByLayer`, `APPID` `ACAD`, three
+  `DICTIONARY`s and the `Model` and `Layout1` `LAYOUT`s in a new `OBJECTS` section, a `CLASSES` section
+  with `LAYOUT`, six more `TABLE`s (`VPORT`, `STYLE`, `VIEW`, `UCS`, `DIMSTYLE`, `BLOCK_RECORD`), and
+  the blocks `*Model_Space` and `*Paper_Space`, which a reader's block list now has first.
+- The `Continuous` linetype was `CONTINUOUS`, which is how Autodesk and the other writers spell it.
+- About 30% more groups and bytes: 30% to 35% on the four real drawings (`ec01` at full size is 65,083
+  groups and 632,672 bytes under 2.0.0, and 87,833 and 899,735 now).
+
+What each reader did with it, on the five-entity file and the four real drawings, drawn, full size and
+with `recoversDimensions` (2.0.0's output for each is the comparison; the R12 results are in
+`docs/index.md`, "Readers run on the DXF"):
+
+| Reader | R2000 output |
+|---|---|
+| SwiftDXF 0.6.1 | the same entities, layers, blocks and text; `version` `AC1015`; handles are the identity of the `DIMENSION`s the report lists |
+| ezdxf 1.4.5 | `AC1015`, no error and no fix in `audit` (2.0.0's output relabelled `AC1015` gave three "invalid table head handle" fixes); the same entities by type |
+| GDAL OGR 3.13.3 | the same 6,145 features from `ec01`; `$ACADVER=AC1015`, `$INSUNITS=4` |
+| OpenSCAD, assimp | the same result as from the R12 file |
+| LibreOffice Draw 26.8.3.1 | an SVG byte-identical to the R12 file's; `ELLIPSE` is still not drawn, as under every version |
+
+A consumer: OCCTSwiftIO reads a JWW through this writer and matches each rebuilt dimension to the
+report by handle. Its 72 tests that read a JWW (the loaders, the rebuilt dimensions on the real
+drawings, full size, units and warnings) pass on this branch with no change; what it says of the
+version in its documentation (`AC1009`) is out of date.
+
+AutoCAD, ODA, BricsCAD and eDrawings were not run, so the output is not shown to open in AutoCAD. The
+structure is held by tests on the raw group codes (`DXFStructureCheck`) and follows Autodesk's DXF
+reference and `ezdxf`'s file structure notes. `SwiftDXF` is now a dependency of the test target only
+(`.upToNextMinor(from: "0.6.1")`); the library and `jww2dxf` still depend on nothing, and a package that
+depends on SwiftJWW does not resolve it.
+
+Also in this change, documentation: `docs/index.md` now says which readers were run on the three things
+R12 does not list and what each did, including that LibreOffice Draw does not draw `ELLIPSE` under any
+of the nine versions tried ([#47](https://github.com/SecondMouseAU/SwiftJWW/issues/47)). The install
+snippets in the README and `docs/index.md` now say `from: "2.0.0"`, where `from: "1.0.0"` stays on 1.x
 ([#43](https://github.com/SecondMouseAU/SwiftJWW/issues/43)), and two doc comments on `DXFWriter` no
 longer say that AutoCAD and LibreCAD accept the output or render its text correctly, which no run
-showed ([#49](https://github.com/SecondMouseAU/SwiftJWW/issues/49)); that change is to comments in
-`Sources/`, with no change to behaviour.
+showed ([#49](https://github.com/SecondMouseAU/SwiftJWW/issues/49)).
 
 ## 2.0.0 (2026-11-23)
 
