@@ -5,7 +5,7 @@ tagging date for the annotated tags 1.0.0 to 1.2.2, the commit date for the ligh
 them. Both are in the local time they were recorded in (UTC+10 or UTC+11); for 1.5.0, 2.0.0 and 2.1.0
 the UTC date is the day before. Changes that can stop existing code compiling are called out.
 
-## Unreleased
+## 2.2.0 (2026-12-03)
 
 **`JWW.Point`, `JWW.Drawing.Counts`, `JWW.BlockDef` and `JWW.Drawing` can be built from outside the module** ([#53](https://github.com/SecondMouseAU/SwiftJWW/issues/53)).
 All four were public structs with public properties and internal initializers, so code that imports
