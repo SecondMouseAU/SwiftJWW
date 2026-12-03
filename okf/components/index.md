@@ -24,6 +24,10 @@ timestamp: 2026-11-30
   nothing; every reader that was run reads the same entities as from the R12 file, but LibreOffice
   Draw does not draw `ELLIPSE` under any version, and AutoCAD, ODA, BricsCAD and eDrawings were not
   run (`docs/index.md`, "Header and unit" and "Readers run on the DXF").
+- **`JWW.Point`, `JWW.Drawing.Counts`, `JWW.BlockDef` and `JWW.Drawing`** (in `SwiftJWW`): the model
+  values, with public initializers, so code outside the module can build a drawing in memory with a
+  plain `import SwiftJWW`. A `Drawing` or `BlockDef` is built from its `entities` or from its
+  `elements` and derives the other; `counts` has no default (`docs/index.md`, "Building a drawing").
 - **`JWW.RecoveredDimension`** (in `SwiftJWW`): a dimension rebuilt from loose pieces, with its
   `pieces` (each element it was built from and its role) as the stored source of truth.
   `elementIndices` is computed from `pieces`; it was a settable stored `var` in 1.5.0, so assigning

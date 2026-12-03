@@ -81,6 +81,22 @@ DXFWriter.layerName(group: 0, layer: 14)   // "0-E", the layer name the writer u
 `JWW.looksLikeJWW(data)` sniffs the `JwwData.` signature. `Drawing.entities` is the same geometry
 without the attributes, kept for source compatibility.
 
+**Building a drawing.** `JWW.Point`, `JWW.Drawing`, `JWW.BlockDef` and `JWW.Drawing.Counts` have public
+initializers, so a package can make a drawing in memory, for a test or to write a DXF from its own
+geometry, with a plain `import SwiftJWW`: no `@testable` and no `.jww` file.
+
+```swift
+let line = JWW.Entity.line(a: .init(x: 0, y: 0), b: .init(x: 100, y: 50), layer: 0, color: 1)
+let note = JWW.Entity.text(
+    at: .init(x: 10, y: 10), height: 2.5, width: 2.5, angleRad: 0, string: "A", layer: 0, color: 1)
+let dwg = JWW.Drawing(version: 700, entities: [line, note], counts: .init(line: 1, text: 1))
+let dxf = DXFWriter.string(dwg)
+```
+
+A `Drawing` or `BlockDef` is built from its `entities` or from its `elements`, and derives the other.
+`blocks` and `layerGroups` default to empty, and a drawing with no layer groups is written as drawn.
+`counts` has no default, and `Counts` defaults each count to 0.
+
 **Layers and scale.** `Drawing.layerGroups` holds the 16 layer groups, each with its name, its 16
 named layers and its `scale`, the denominator of the sheet scale (80 means 1:80). A drawn length
 times `dwg.scale(ofLayerGroup:)` is the full-size length.

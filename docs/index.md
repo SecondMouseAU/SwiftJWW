@@ -120,6 +120,39 @@ count.
 `text.angleRad` is in radians. The file stores the angle in degrees; earlier releases passed the stored
 number through unconverted, so a text turned 90 degrees read as 90 radians.
 
+### Building a drawing
+
+`JWW.Point`, `JWW.Drawing.Counts`, `JWW.BlockDef` and `JWW.Drawing` have public initializers, so code
+outside the module can make a drawing without a `.jww` file and without `@testable` (which builds in
+a debug configuration only). Every `Entity` case that takes a `Point` can be built the same way.
+
+```swift
+let line = JWW.Entity.line(a: .init(x: 0, y: 0), b: .init(x: 100, y: 50), layer: 0, color: 1)
+let note = JWW.Entity.text(
+    at: .init(x: 10, y: 10), height: 2.5, width: 2.5, angleRad: 0, string: "A", layer: 0, color: 1)
+let dwg = JWW.Drawing(version: 700, entities: [line, note], counts: .init(line: 1, text: 1))
+let dxf = DXFWriter.string(dwg)
+```
+
+| Type | Initializer | Parameters with a default |
+|---|---|---|
+| `Point` | `init(x:y:)` | none |
+| `Drawing.Counts` | `init(line:arc:point:text:solid:block:dim:)` | all of them, 0 |
+| `BlockDef` | `init(number:name:entities:solidCount:)` and `init(number:name:elements:solidCount:)` | `solidCount`, 0 |
+| `Drawing` | `init(version:entities:blocks:counts:layerGroups:)` and `init(version:elements:blocks:counts:layerGroups:)` | `blocks`, empty; `layerGroups`, empty |
+
+A `Drawing` or a `BlockDef` takes its `entities` or its `elements`, never both, and derives the other:
+the elements of an `entities:` form take each entity's layer and colour (`Element.init(entity:)`) with
+the other attributes at their defaults, and the entities of an `elements:` form are the elements'
+geometry. Both properties stay `public var`, as before. `counts` has no default: it is the tally of
+the objects in a file, and a drawing built by hand states none until the caller says so. With no
+layer groups, `scale(ofLayerGroup:)` is nil and `DXFWriter` writes each group as drawn
+(`Report.appliedScales` is 1).
+
+`BlockReference` and the results the package returns (`RecoveredDimension`, `DimensionRecovery`,
+`BlockExpansion`, `Dimension` and its `Segment` and `Label`, and `DXFWriter.Output`) have no public
+initializer.
+
 ### Layers and scale
 
 `Drawing.layerGroups` holds the 16 layer groups. Each `LayerGroup` has `name`, `scale`, `state`,
