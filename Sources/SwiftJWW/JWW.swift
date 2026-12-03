@@ -23,6 +23,11 @@ public enum JWW {
     public struct Point: Equatable, Sendable {
         public var x: Double
         public var y: Double
+
+        public init(x: Double, y: Double) {
+            self.x = x
+            self.y = y
+        }
     }
 
     /// A drawing entity.
@@ -63,26 +68,37 @@ public enum JWW {
         ///
         /// Each insert of this block places them again, including an insert inside another block;
         /// ``BlockExpansion/solidCount`` adds them up for the whole drawing.
+        ///
+        /// No entity stands for a fill, so a block built by hand holds the count it was given.
         public var solidCount: Int
 
-        init(
-            number: Int, name: String, entities: [Entity], elements: [Element]? = nil,
-            solidCount: Int = 0
-        ) {
+        /// A block of `entities`, whose ``elements`` take each entity's layer and colour, in layer
+        /// group 0.
+        public init(number: Int, name: String, entities: [Entity], solidCount: Int = 0) {
             self.number = number
             self.name = name
             self.entities = entities
-            self.elements = elements ?? entities.map { Element(entity: $0) }
+            self.elements = entities.map { Element(entity: $0) }
             self.solidCount = solidCount
         }
 
-        init(number: Int, name: String, elements: [Element], solidCount: Int = 0) {
-            self.init(
-                number: number, name: name, entities: elements.map(\.entity), elements: elements,
-                solidCount: solidCount)
+        /// A block of `elements`, whose ``entities`` are their geometry.
+        public init(number: Int, name: String, elements: [Element], solidCount: Int = 0) {
+            self.number = number
+            self.name = name
+            self.entities = elements.map(\.entity)
+            self.elements = elements
+            self.solidCount = solidCount
         }
     }
 
+    /// A drawing, as ``JWW/read(contentsOf:)`` returns it or as built by hand.
+    ///
+    /// ```swift
+    /// let line = JWW.Entity.line(a: .init(x: 0, y: 0), b: .init(x: 10, y: 5), layer: 0, color: 1)
+    /// let dwg = JWW.Drawing(version: 700, entities: [line], counts: .init(line: 1))
+    /// let dxf = DXFWriter.string(dwg)
+    /// ```
     public struct Drawing: Sendable {
         public var version: Int
         /// The geometry of ``elements``, kept for source compatibility.
@@ -94,29 +110,38 @@ public enum JWW {
         /// Counts of the top-level objects by JWW class, for verification against reference tools.
         ///
         /// Block members are not counted; a block's solid fills are in ``BlockDef/solidCount``.
+        ///
+        /// A drawing built by hand holds the counts it was given, which are not checked against its
+        /// entities.
         public var counts: Counts
         /// The 16 layer groups with their scales and names, empty for a drawing not read from a file.
         public var layerGroups: [LayerGroup] = []
 
-        init(
+        /// A drawing of `entities`, whose ``elements`` take each entity's layer and colour, in layer
+        /// group 0.
+        public init(
             version: Int, entities: [Entity], blocks: [Int: BlockDef] = [:], counts: Counts,
-            elements: [Element]? = nil, layerGroups: [LayerGroup] = []
+            layerGroups: [LayerGroup] = []
         ) {
             self.version = version
             self.entities = entities
-            self.elements = elements ?? entities.map { Element(entity: $0) }
+            self.elements = entities.map { Element(entity: $0) }
             self.blocks = blocks
             self.counts = counts
             self.layerGroups = layerGroups
         }
 
-        init(
-            version: Int, elements: [Element], blocks: [Int: BlockDef], counts: Counts,
-            layerGroups: [LayerGroup]
+        /// A drawing of `elements`, whose ``entities`` are their geometry.
+        public init(
+            version: Int, elements: [Element], blocks: [Int: BlockDef] = [:], counts: Counts,
+            layerGroups: [LayerGroup] = []
         ) {
-            self.init(
-                version: version, entities: elements.map(\.entity), blocks: blocks, counts: counts,
-                elements: elements, layerGroups: layerGroups)
+            self.version = version
+            self.entities = elements.map(\.entity)
+            self.elements = elements
+            self.blocks = blocks
+            self.counts = counts
+            self.layerGroups = layerGroups
         }
 
         /// The scale denominator of a layer group, nil when the group is out of range or unknown.
@@ -134,6 +159,19 @@ public enum JWW {
 
         public struct Counts: Sendable, Equatable {
             public var line = 0, arc = 0, point = 0, text = 0, solid = 0, block = 0, dim = 0
+
+            public init(
+                line: Int = 0, arc: Int = 0, point: Int = 0, text: Int = 0, solid: Int = 0,
+                block: Int = 0, dim: Int = 0
+            ) {
+                self.line = line
+                self.arc = arc
+                self.point = point
+                self.text = text
+                self.solid = solid
+                self.block = block
+                self.dim = dim
+            }
         }
 
         public var bounds: (min: Point, max: Point)? {

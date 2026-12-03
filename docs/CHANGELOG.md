@@ -5,6 +5,56 @@ tagging date for the annotated tags 1.0.0 to 1.2.2, the commit date for the ligh
 them. Both are in the local time they were recorded in (UTC+10 or UTC+11); for 1.5.0, 2.0.0 and 2.1.0
 the UTC date is the day before. Changes that can stop existing code compiling are called out.
 
+## Unreleased
+
+**`JWW.Point`, `JWW.Drawing.Counts`, `JWW.BlockDef` and `JWW.Drawing` can be built from outside the module** ([#53](https://github.com/SecondMouseAU/SwiftJWW/issues/53)).
+All four were public structs with public properties and internal initializers, so code that imports
+SwiftJWW could read one and not make one, and could not make the `Entity` cases that take a `Point`
+(`.line`, `.arc`, `.point`, `.text` and `.insert`) either. A test that needed a small drawing in memory
+had to use `@testable import SwiftJWW`, which builds in a debug configuration only, or read a `.jww`
+file. This is additive, so the release that carries it is a minor one. No public signature changes
+and no public API is removed; the reader, `DXFWriter` and `jww2dxf` are not edited.
+
+| Type | Public initializers | Parameters with a default |
+|---|---|---|
+| `Point` | `init(x:y:)` | none |
+| `Drawing.Counts` | `init(line:arc:point:text:solid:block:dim:)` | all seven, 0 |
+| `BlockDef` | `init(number:name:entities:solidCount:)`, `init(number:name:elements:solidCount:)` | `solidCount`, 0 |
+| `Drawing` | `init(version:entities:blocks:counts:layerGroups:)`, `init(version:elements:blocks:counts:layerGroups:)` | `blocks`, empty; `layerGroups`, empty |
+
+- A `Drawing` or `BlockDef` takes its `entities` or its `elements`, not both, and derives the other, so a
+  value built by hand starts with the two holding the same geometry (a bare entity gives its layer and
+  colour, as `Element.init(entity:)` does). Both stay `public var`. The two internal initializers that
+  took `entities:` with an optional `elements:` are replaced by these; nothing in the package or its
+  tests passed both.
+- `counts` has no default. It is the tally of the objects in a file, and a drawing built by hand
+  states none until the caller says so. A parameter can be given a default in a later release without
+  breaking a caller; taking one away breaks them.
+- `layerGroups` defaults to empty, as its documentation already said of a drawing not read from a file.
+  `scale(ofLayerGroup:)` is then nil and `DXFWriter` writes each group as drawn (`appliedScales` is
+  `[0: 1]` for a drawing of group 0).
+- Still without a public initializer, and not changed here: `BlockReference` (so an `Element` built
+  by hand cannot carry `references`, which default to none) and the types the package returns
+  (`RecoveredDimension`, `DimensionRecovery`, `BlockExpansion`, `Dimension` with its `Segment` and
+  `Label`, `DXFWriter.Output`).
+
+What was run:
+
+- A separate package with a plain `import SwiftJWW` (a path dependency) that builds a drawing of a
+  line and a text and reads the same values back. Against 2.1.0 it did not compile: `'JWW.Point'`,
+  `'JWW.Drawing.Counts'`, `'JWW.BlockDef'` and `'JWW.Drawing'` initializer is inaccessible due to
+  'internal' protection level. With this change it builds and runs under `swift build` and
+  `swift build -c release`, and its own test target passes under `swift test` and `swift test -c
+  release`. A `@testable import SwiftJWW` in the same package builds in debug and fails in release.
+- `PublicInitializerTests` (11 tests) holds the same facts in this package's test target, with a plain
+  `import SwiftJWW` in a file beside others that say `@testable`: against the 2.1.0 sources that file
+  fails to compile. It also writes hand-built drawings through `DXFWriter`, drawn and full size.
+- The other 186 tests pass unedited, nine of them skipping without `SWIFTJWW_FIXTURES` as before
+  (197 in all). The DXF `jww2dxf` writes from one real drawing (`2120.jww`: 4,351 lines, 1,921 arcs,
+  42 points, 34 texts) is byte for byte the same before and after, plain, with `--full-size`, with
+  `--recover-dimensions` and with both.
+- Not run: Linux, or any platform but macOS.
+
 ## 2.1.0 (2026-12-01)
 
 **The DXF is R2000 (`AC1015`), with the structure of an R2000 file** ([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
