@@ -107,6 +107,9 @@ public enum JWW {
         /// Counts of the top-level objects by JWW class, for verification against reference tools.
         ///
         /// Block members are not counted; a block's solid fills are in ``BlockDef/solidCount``.
+        ///
+        /// A drawing built by hand holds the counts it was given, which are not checked against its
+        /// entities.
         public var counts: Counts
         /// The 16 layer groups with their scales and names, empty for a drawing not read from a file.
         public var layerGroups: [LayerGroup] = []
