@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/SwiftJWW
 tags: [index]
 description: Public modules / API surfaces exposed by SwiftJWW.
-timestamp: 2026-11-30
+timestamp: 2026-12-03
 ---
 
 # Components

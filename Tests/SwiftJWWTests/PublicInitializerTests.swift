@@ -70,8 +70,8 @@ struct PublicInitializerTests {
         #expect(string == "hello" && textLayer == 4 && textColor == 6)
     }
 
-    @Test("an arc, a point, an insert and a dimension are built from Points too")
-    func everyCaseThatTakesAPoint() {
+    @Test("an arc, a point, an insert and a dimension can be built beside a line and a text")
+    func theOtherEntityCases() {
         let arc = JWW.Entity.arc(
             center: a, radius: 5, start: 0, sweep: .pi, tilt: 0, ratio: 1, full: false, layer: 1,
             color: 2)
@@ -150,9 +150,10 @@ struct PublicInitializerTests {
 
     @Test("a block definition built by hand keeps its members and the fills it skipped")
     func blockDefinitions() {
-        let fromEntities = JWW.BlockDef(number: 1, name: "box", entities: lineAndText())
+        let fromEntities = JWW.BlockDef(
+            number: 1, name: "box", entities: lineAndText(), solidCount: 2)
         #expect(fromEntities.number == 1 && fromEntities.name == "box")
-        #expect(fromEntities.entities.count == 2 && fromEntities.solidCount == 0)
+        #expect(fromEntities.entities.count == 2 && fromEntities.solidCount == 2)
         #expect(fromEntities.elements.map(\.attributes.layer) == [3, 4])
 
         let member = JWW.Element(entity: .point(at: a, layer: 2, color: 1))
@@ -163,7 +164,7 @@ struct PublicInitializerTests {
         let dwg = JWW.Drawing(
             version: 700, entities: [], blocks: [1: fromEntities, 2: fromElements],
             counts: .init(solid: 4))
-        #expect(dwg.blocks.count == 2 && dwg.skippedSolidCount == 7)
+        #expect(dwg.blocks.count == 2 && dwg.skippedSolidCount == 9)
     }
 
     @Test("the bounds of a hand-built drawing cover its geometry")

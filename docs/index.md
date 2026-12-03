@@ -147,7 +147,7 @@ the other attributes at their defaults, and the entities of an `elements:` form 
 geometry. Both properties stay `public var`, as before. `counts` has no default: it is the tally of
 the objects in a file, and a drawing built by hand states none until the caller says so. With no
 layer groups, `scale(ofLayerGroup:)` is nil and `DXFWriter` writes each group as drawn
-(`Report.appliedScales` is 1).
+(`Report.appliedScales` is `[0: 1]` for a drawing of group 0).
 
 `BlockReference` and the results the package returns (`RecoveredDimension`, `DimensionRecovery`,
 `BlockExpansion`, `Dimension` and its `Segment` and `Label`, and `DXFWriter.Output`) have no public
