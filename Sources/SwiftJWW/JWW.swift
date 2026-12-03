@@ -68,9 +68,12 @@ public enum JWW {
         ///
         /// Each insert of this block places them again, including an insert inside another block;
         /// ``BlockExpansion/solidCount`` adds them up for the whole drawing.
+        ///
+        /// No entity stands for a fill, so a block built by hand holds the count it was given.
         public var solidCount: Int
 
-        /// A block of `entities`, whose ``elements`` take each entity's layer and colour.
+        /// A block of `entities`, whose ``elements`` take each entity's layer and colour, in layer
+        /// group 0.
         public init(number: Int, name: String, entities: [Entity], solidCount: Int = 0) {
             self.number = number
             self.name = name
@@ -114,7 +117,8 @@ public enum JWW {
         /// The 16 layer groups with their scales and names, empty for a drawing not read from a file.
         public var layerGroups: [LayerGroup] = []
 
-        /// A drawing of `entities`, whose ``elements`` take each entity's layer and colour.
+        /// A drawing of `entities`, whose ``elements`` take each entity's layer and colour, in layer
+        /// group 0.
         public init(
             version: Int, entities: [Entity], blocks: [Int: BlockDef] = [:], counts: Counts,
             layerGroups: [LayerGroup] = []
