@@ -289,7 +289,10 @@ extension JWW {
             _ = try readCount()  // main object-array length (drive by EOF below)
             while !eof {
                 let parsed: Parsed
+                // An object a truncated file does not finish is dropped, and its strings with it.
+                let noted = undecodedStrings.count
                 do { parsed = try readObject(&classMap, &mapIndex) } catch JWW.Error.truncated {
+                    undecodedStrings.removeSubrange(noted...)
                     break
                 }
                 switch parsed {

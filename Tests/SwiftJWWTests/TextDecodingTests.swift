@@ -30,23 +30,47 @@ struct TextDecodingTests {
 
     @Test("the drawing keeps the bytes of each string that did not decode whole")
     func undecodedStringsAreKept() throws {
+        // Every kind of string the reader decodes, each cut after a lead byte, in file order.
         let layer = sunpou + [0x90]
+        let group = buhin + [0x95]
+        let lineType = sunpou + [0x8C]
         let text = [0xFF] + buhin
-        let drawing = try JWW.read(data: file(layerName: layer, text: text, blockName: buhin))
+        let block = buhin + [0x90]
+        let drawing = try JWW.read(
+            data: file(
+                layerName: layer, groupName: group, lineTypeName: lineType, text: text,
+                blockName: block))
         #expect(drawing.layerGroups[0].layers[0].name == "寸法\u{FFFD}")
+        #expect(drawing.layerGroups[0].name == "部品\u{FFFD}")
+        #expect(drawing.sxfLineTypes.first?.name == "寸法\u{FFFD}")
+        #expect(drawing.blocks[7]?.name == "部品\u{FFFD}")
+        #expect(drawing.undecodedStrings.map(\.bytes) == [layer, group, lineType, text, block])
         #expect(
-            drawing.undecodedStrings == [
-                JWW.UndecodedString(bytes: layer, text: "寸法\u{FFFD}"),
-                JWW.UndecodedString(bytes: text, text: "\u{FFFD}部品"),
+            drawing.undecodedStrings.map(\.text) == [
+                "寸法\u{FFFD}", "部品\u{FFFD}", "寸法\u{FFFD}", "\u{FFFD}部品", "部品\u{FFFD}",
             ])
     }
 
-    /// A file with one layer name, one text and one empty block definition, number 7.
+    @Test("a string of an object that a truncated file does not finish is not listed")
+    func truncatedObject() throws {
+        let text = [0xFF] + buhin
+        let whole = file(text: text, blockName: buhin + [0x90])
+        // Without its member count the block definition is unfinished and dropped.
+        let drawing = try JWW.read(data: whole.dropLast(2))
+        #expect(drawing.blocks.isEmpty)
+        #expect(drawing.undecodedStrings.map(\.bytes) == [text])
+    }
+
+    /// A file with one layer name, group name and line type name, one text and one empty block
+    /// definition, number 7.
     private func file(
-        layerName: [UInt8] = [], text: [UInt8] = [], blockName: [UInt8]
+        layerName: [UInt8] = [], groupName: [UInt8] = [], lineTypeName: [UInt8] = [],
+        text: [UInt8] = [], blockName: [UInt8]
     ) -> Data {
         var b = Builder()
-        b.header(layerNames: [0: [0: layerName]])
+        b.header(
+            layerNames: [0: [0: layerName]], groupNames: [0: groupName],
+            sxfLineTypes: [1: (name: lineTypeName, segments: [])])
         b.u16(1)
         b.classTag("CDataMoji")
         b.base()
