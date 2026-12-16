@@ -268,7 +268,7 @@ above 1 is longer across the tilt. It is written with the perpendicular axis as 
 reciprocal ratio, and its start and end parameters turned back a quarter turn. The DXF draws the
 same curve.
 
-Output is an ASCII DXF. JWW pen colours pass through as AutoCAD Color Index values.
+Output is a DXF in text form (not binary), encoded in UTF-8 ([Text encoding](#text-encoding)). JWW pen colours pass through as AutoCAD Color Index values.
 [Readers run on the DXF](#readers-run-on-the-dxf) lists the readers it was run through; AutoCAD was
 not one of them.
 
@@ -358,8 +358,9 @@ length into a real one. With it, a layer group with no usable scale is still wri
 ### Text encoding
 
 The file is UTF-8, with no byte order mark. Every string from the JWW (text, dimension labels, layer
-names, line type names) is written as it was decoded from CP932, with no escape and no translation;
-a line break, which would end the value, is written as a space. `DXFWriter.write(_:to:options:)` and
+names, line type names) is written in the characters CP932 decodes to, with no escape and no
+translation; a line break, which would end the value, is written as a space. A line type's name is
+also made a symbol name, and the header's own is kept beside it ([Line types](#line-types)). `DXFWriter.write(_:to:options:)` and
 `jww2dxf` write UTF-8, and a caller that takes the text of `DXFWriter.string(_:options:)` must encode
 it as UTF-8 too.
 
@@ -569,7 +570,8 @@ export each record has the name the rules below give the header's slot, and the 
 **SXF line types (31 to 62).** A file of version 4.20 or later names them in its header, and the
 writer takes the name and the lengths from there, as the export does, so the same number can be a
 different line type in another file. A space becomes `_` (the export writes `dashed spaced` as
-`dashed_spaced`), and so do the characters a DXF symbol name cannot hold. A name outside ASCII is
+`dashed_spaced`), and so do the characters a DXF symbol name cannot hold and a space of any other
+kind at either end of a name, which a reader would trim. A name outside ASCII is
 written as it is ([Text encoding](#text-encoding)). A name that an earlier record has,
 without regard to case, takes `_` and the header's slot (`number - 30`), as in the export, so the
 second of two types with one name is told from the first. Two rules do not copy the export: a

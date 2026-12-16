@@ -1,6 +1,6 @@
 import Foundation
 
-/// Writes a ``JWW/Drawing`` as an ASCII **DXF**.
+/// Writes a ``JWW/Drawing`` as a **DXF** in text form (not binary), encoded in UTF-8.
 ///
 /// Maps JWW entities to DXF: line→`LINE`, full circle→`CIRCLE`, circular arc→`ARC`,
 /// elliptical arc→`ELLIPSE`, point→`POINT`, text→`TEXT`, block insert→`INSERT`, and a dimension

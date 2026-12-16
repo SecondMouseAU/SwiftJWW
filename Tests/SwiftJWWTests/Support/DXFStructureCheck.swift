@@ -371,6 +371,12 @@ struct DXFStructureCheck {
     // MARK: objects
 
     private mutating func checkObjects() {
+        let instances = dxf.records(in: "OBJECTS").filter { $0.type == "LAYOUT" }.count
+        for record in dxf.records(in: "CLASSES") where record.first(1) == "LAYOUT" {
+            if record.first(91) != "\(instances)" {
+                fail("the LAYOUT class does not count its \(instances) objects")
+            }
+        }
         let objects = dxf.records(in: "OBJECTS")
         let byHandle = Dictionary(
             objects.compactMap { record in record.handle.map { ($0.uppercased(), record) } },

@@ -82,6 +82,9 @@ struct DXFLineTypes {
 
     /// A header's name as a DXF symbol name, with `_` for a space, as Jw_cad's export writes it,
     /// and for the characters a symbol name cannot hold.
+    ///
+    /// A space of another kind, such as the full-width one, is `_` only at either end, where a
+    /// reader would trim it and could take two names for one.
     static func symbolName(_ name: String) -> String {
         let refused = Set("<>/\\\":;?*|,=` ".unicodeScalars)
         var out = String.UnicodeScalarView()
@@ -91,6 +94,18 @@ struct DXFLineTypes {
                 && !DXFWriter.lineBreaks.contains(scalar)
             out.append(held ? scalar : "_")
         }
-        return String(out)
+        func isSpace(_ scalar: Unicode.Scalar) -> Bool {
+            scalar.properties.generalCategory == .spaceSeparator
+        }
+        var scalars = Array(out)
+        for i in scalars.indices {
+            guard isSpace(scalars[i]) else { break }
+            scalars[i] = "_"
+        }
+        for i in scalars.indices.reversed() {
+            guard isSpace(scalars[i]) else { break }
+            scalars[i] = "_"
+        }
+        return String(String.UnicodeScalarView(scalars))
     }
 }

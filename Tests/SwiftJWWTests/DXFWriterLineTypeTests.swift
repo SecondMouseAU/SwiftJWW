@@ -276,9 +276,15 @@ struct DXFWriterLineTypeTests {
             17: (Self.chain, [400, 56, 40, 56]), 18: (Self.chain, [240, 56]),
             19: (Self.chain + [0x20] + Self.chain, [3, 1]), 20: (Array("a b/c".utf8), [2, 1]),
         ]
-        let text = DXFWriter.string(try file([47, 48, 49, 50], slots: slots))
-        #expect(!text.contains("\\U+"))
-        let read = try DXF.read(data: Data(text.utf8))
+        let dwg = try file([47, 48, 49, 50], slots: slots)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DXFWriterLineTypeTests-\(UUID().uuidString).dxf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try DXFWriter.write(dwg, to: url)
+        // The bytes of the file are the string's in UTF-8, with nothing escaped.
+        #expect(try Data(contentsOf: url) == Data(DXFWriter.string(dwg).utf8))
+        #expect(!DXFWriter.string(dwg).contains("\\U+"))
+        let read = try DXF.read(contentsOf: url)
         let names = ["1点鎖線A", "1点鎖線A_18", "1点鎖線A_1点鎖線A", "a_b_c"]
         #expect(read.entities.indices.map { read.lineTypeName(ofEntityAt: $0) } == names)
         // The record's name may be changed to be a symbol name. Its description is not.
@@ -286,6 +292,20 @@ struct DXFWriterLineTypeTests {
             names.map { read.lineType(named: $0)?.description }
                 == ["1点鎖線A", "1点鎖線A", "1点鎖線A 1点鎖線A", "a b/c"])
         #expect(read.warnings.isEmpty, "\(read.warnings)")
+    }
+
+    @Test("a full-width space at either end of a name is kept from a reader's trimming")
+    func edgeSpaces() throws {
+        var dwg = try file([47, 48, 49], slots: [:])
+        dwg.sxfLineTypes = [
+            .init(number: 47, name: "\u{3000}線\u{3000}種\u{3000}", segments: [1, 1]),
+            .init(number: 48, name: "線\u{3000}種", segments: [2, 1]),
+            .init(number: 49, name: "\u{3000}", segments: [3, 1]),
+        ]
+        let read = try DXF.read(text: DXFWriter.string(dwg))
+        #expect(
+            read.entities.indices.map { read.lineTypeName(ofEntityAt: $0) }
+                == ["_線\u{3000}種_", "線\u{3000}種", "_"])
     }
 
     @Test("a line break in a name, which no value can hold, is a space")

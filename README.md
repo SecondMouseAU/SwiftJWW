@@ -131,8 +131,9 @@ groups 13 and 14, rotation as group 50) with its drawn parts in the anonymous bl
 record from a file older than 4.20, which has no measured points, is written as its drawn parts.
 `Drawing.entities` holds a record as its decomposed parts.
 **Text is decoded to Unicode at read time** (`Entity.text.string`) from the file's CP932 (Shift-JIS)
-bytes via `JWW.decodeCP932`, and the DXF writer writes it as UTF-8, with no escapes: text, layer names
-and line type names are in the file as they were decoded. A reader has to take the encoding from
+bytes via `JWW.decodeCP932`, and the DXF writer writes it as UTF-8, with no escapes. Text and layer
+names are in the file as they were decoded. So is the header's name of a line type, as the description
+of its record, whose name is a symbol name (a space is `_`). A reader has to take the encoding from
 `$ACADVER`, as `SwiftDXF`, `ezdxf` and `libdxfrw` do; GDAL needs `DXF_ENCODING=UTF-8` ([Text
 encoding](docs/index.md#text-encoding)).
 (CP932 decoding uses CoreFoundation, which is reliable on Apple platforms; on Linux it falls back and

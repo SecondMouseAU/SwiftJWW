@@ -12,8 +12,8 @@ the UTC date is the day before. Changes that can stop existing code compiling ar
 character outside ASCII as a `\U+XXXX` escape. `SwiftDXF` 0.6.1 decodes it in the string of a `TEXT`
 and not in a name, so a Japanese line type name reached its caller as a string of codes.
 
-- Text, dimension labels, layer names and line type names are written as they were decoded from CP932,
-  with no escape and no option for one. A line break is written as a space.
+- Text, dimension labels, layer names and line type names are written in the characters CP932 decodes
+  to, with no escape and no option for one. A line break is written as a space.
 - **A caller that stores the text of `DXFWriter.string` itself must encode it as UTF-8.** It was ASCII
   before, so any encoding did. `DXFWriter.write` and `jww2dxf` write UTF-8.
 - `$ACADVER` is `AC1021`, so `SwiftDXF`'s `drawing.version` is `AC1021`. `BLOCK_RECORD` gains groups
