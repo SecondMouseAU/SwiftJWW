@@ -30,6 +30,12 @@ let outURL =
 do {
     let dwg = try JWW.read(contentsOf: inURL)
     let report = try DXFWriter.write(dwg, to: outURL, options: options)
+    if !dwg.undecodedStrings.isEmpty {
+        let warning =
+            "jww2dxf: \(dwg.undecodedStrings.count) string(s) hold bytes that are not CP932, "
+            + "each shown as U+FFFD\n"
+        FileHandle.standardError.write(warning.data(using: .utf8)!)
+    }
     let c = dwg.counts
     let solids = dwg.skippedSolidCount
     var line = "\(inURL.lastPathComponent) → \(outURL.lastPathComponent)  (v\(dwg.version); "

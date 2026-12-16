@@ -122,6 +122,12 @@ public enum JWW {
         /// A drawing made from another's elements takes these from it too, or ``DXFWriter`` writes
         /// their line types as solid.
         public var sxfLineTypes: [SXFLineType] = []
+        /// The strings of the file that hold bytes CP932 does not decode, in the order they were
+        /// read, empty when every string decoded.
+        ///
+        /// Each is a name or a text that the drawing holds with `U+FFFD` in it. A drawing not read
+        /// from a file has none.
+        public var undecodedStrings: [UndecodedString] = []
 
         /// A drawing of `entities`, whose ``elements`` take each entity's layer and colour, in layer
         /// group 0.
@@ -234,10 +240,36 @@ public enum JWW {
 
     /// Decode JWW/CP932 (Shift-JIS) text bytes to a Swift String.
     ///
-    /// Uses the system CoreFoundation Windows-31J table on Apple platforms; falls back to
-    /// `.shiftJIS` then a lossy UTF-8 decode. CP932 via CoreFoundation is reliable on Apple
-    /// platforms; on Linux it may be unavailable.
+    /// Uses the system CoreFoundation Windows-31J table on Apple platforms, then `.shiftJIS`. A
+    /// string that does not decode whole is decoded a character at a time, with `U+FFFD` for each
+    /// byte that is part of no character, so one bad byte does not cost the rest. CP932 via
+    /// CoreFoundation is reliable on Apple platforms; on Linux it may be unavailable.
     public static func decodeCP932(_ bytes: [UInt8]) -> String {
+        if let whole = decodeWholeCP932(bytes) { return whole }
+        var out = ""
+        var i = 0
+        while i < bytes.count {
+            if bytes[i] < 0x80 {
+                out.unicodeScalars.append(Unicode.Scalar(bytes[i]))
+                i += 1
+                continue
+            }
+            // A lead byte of a two-byte character is never decoded on its own.
+            let isLead = (0x81...0x9F).contains(bytes[i]) || (0xE0...0xFC).contains(bytes[i])
+            let width = isLead ? 2 : 1
+            if i + width <= bytes.count, let one = decodeWholeCP932(Array(bytes[i..<i + width])) {
+                out += one
+                i += width
+            } else {
+                out += "\u{FFFD}"
+                i += 1
+            }
+        }
+        return out
+    }
+
+    /// The string the bytes are in CP932, nil when any of them does not decode.
+    static func decodeWholeCP932(_ bytes: [UInt8]) -> String? {
         let data = Data(bytes)
         #if canImport(CoreFoundation)
             let cp932 = String.Encoding(
@@ -245,7 +277,7 @@ public enum JWW {
                     CFStringEncoding(CFStringEncodings.dosJapanese.rawValue)))
             if let s = String(data: data, encoding: cp932) { return s }
         #endif
-        return String(data: data, encoding: .shiftJIS) ?? String(decoding: bytes, as: UTF8.self)
+        return String(data: data, encoding: .shiftJIS)
     }
 
     /// Sniff: a JWW file begins with the ASCII bytes `"JwwData."`.
