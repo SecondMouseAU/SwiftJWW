@@ -3,7 +3,7 @@ import Testing
 
 @testable import SwiftJWW
 
-@Suite("DXF writer: the structure R2000 asks of a file")
+@Suite("DXF writer: the structure R2007 asks of a file")
 struct DXFWriterStructureTests {
     let header = DXFWriterHeaderTests()
     let helper = DXFWriterTests()
@@ -43,6 +43,13 @@ struct DXFWriterStructureTests {
             (name: "bare entities", drawing: bare),
             (name: "one of each kind", drawing: header.mixed),
             (name: "named layer", drawing: header.named),
+            (
+                name: "every line type",
+                drawing: helper.drawing(
+                    DXFLineTypes.standard.keys.sorted().map {
+                        DXFWriterLineTypeTests().line($0)
+                    })
+            ),
             (name: "loose dimension", drawing: recovered),
             (name: "blocks inside blocks", drawing: nested),
         ]
@@ -54,7 +61,7 @@ struct DXFWriterStructureTests {
 
     // MARK: the writer's output holds
 
-    @Test("every drawing, with every option, has the structure R2000 asks of a file")
+    @Test("every drawing, with every option, has the structure R2007 asks of a file")
     func structureHolds() throws {
         for (name, drawing) in drawings {
             for option in Self.options {
@@ -381,7 +388,7 @@ struct DXFWriterStructureTests {
         #expect(layout.contains { $0.contains("shows block record FFFF") })
     }
 
-    @Test("an R12 header variable, and a header that is not R2000, are found")
+    @Test("an R12 header variable, and a header that is not R2007, are found")
     func badHeader() throws {
         let found = try mutate { dxf in
             dxf.header.append((name: "$HANDLING", groups: [.init(code: 70, value: "1")]))
@@ -391,7 +398,7 @@ struct DXFWriterStructureTests {
             }
         }
         #expect(found.contains { $0.contains("$HANDLING") })
-        #expect(found.contains { $0.contains("AC1015") })
+        #expect(found.contains { $0.contains("AC1021") })
     }
 
     /// Sets the first group `code` of the first record `type` of `section` to `value`.
@@ -451,10 +458,7 @@ struct DXFWriterStructureTests {
         #expect(layer.contains { $0.contains("is on layer NOPE, not in LAYER") })
         let named = try mutate { set(&$0, "LAYER", in: "TABLES", name: "0-0", code: 6, to: "Nope") }
         #expect(named.contains { $0.contains("names linetype Nope, which is not in LTYPE") })
-        let entity = try mutate {
-            let i = index(of: "LINE", section: "ENTITIES", in: $0)
-            $0.records[i].groups.append(.init(code: 6, value: "Nope"))
-        }
+        let entity = try mutate { set(&$0, "LINE", in: "ENTITIES", code: 6, to: "Nope") }
         #expect(entity.contains { $0.contains("has linetype Nope, not in LTYPE") })
     }
 
@@ -505,7 +509,7 @@ struct DXFWriterStructureTests {
     // MARK: real drawings
 
     @Test(
-        "each real drawing, written every way, has the structure R2000 asks of a file",
+        "each real drawing, written every way, has the structure R2007 asks of a file",
         .enabled(if: !Fixtures.drawings.isEmpty), arguments: Fixtures.drawings)
     func realDrawings(_ url: URL) throws {
         let name = url.deletingPathExtension().lastPathComponent

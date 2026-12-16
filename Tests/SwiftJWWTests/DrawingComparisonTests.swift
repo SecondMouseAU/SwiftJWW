@@ -108,4 +108,30 @@ struct DrawingComparisonTests {
         #expect(
             report.unexplained.contains("dimension 400 has no TEXT at its position in the DXF"))
     }
+
+    @Test("a line whose DXF names another line type is reported")
+    func reportsLineType() throws {
+        let line = JWW.Element(
+            entity: .line(a: .init(x: 0, y: 0), b: .init(x: 10, y: 0), layer: 0, color: 1),
+            attributes: .init(lineType: 5))
+        let drawing = JWW.Drawing(
+            version: 700, elements: [line], counts: .init(line: 1),
+            layerGroups: drawingWithDimensionInBlock().layerGroups)
+        func report(_ lineType: String) throws -> DrawingComparison.Report {
+            // The sheet is 100 drawn units square, so a drawn point p is at (p + 50) * 80.
+            let groups = [
+                "0", "SECTION", "2", "HEADER", "9", "$LTSCALE", "40", "80",
+                "9", "$EXTMAX", "10", "8000", "20", "8000", "0", "ENDSEC",
+                "0", "SECTION", "2", "ENTITIES", "0", "LINE", "8", "_0-0_", "6", lineType,
+                "10", "4000", "20", "4000", "11", "4800", "21", "4000",
+                "0", "ENDSEC", "0", "EOF",
+            ]
+            let text = groups.joined(separator: "\n") + "\n"
+            return DrawingComparison.compare(drawing, try ReferenceDXF(text: text))
+        }
+        // Names compare without regard to case.
+        #expect(try report("center1").unexplained == [])
+        let other = try report("DASHED1").unexplained
+        #expect(other.count == 2, "\(other)")
+    }
 }

@@ -28,10 +28,12 @@ struct SwiftJWWTests {
 
         /// Emit a minimal but byte-exact v700 header (all fields zero / empty strings).
         ///
-        /// `scales` sets layer-group scale denominators; `layerNames` and `groupNames` set CP932 names.
+        /// `scales` sets layer-group scale denominators; `layerNames` and `groupNames` set CP932
+        /// names. `sxfLineTypes` sets the CP932 name and segment lengths of SXF line type slots.
         mutating func header(
             scales: [Int: Double] = [:], layerNames: [Int: [Int: [UInt8]]] = [:],
-            groupNames: [Int: [UInt8]] = [:]
+            groupNames: [Int: [UInt8]] = [:],
+            sxfLineTypes: [Int: (name: [UInt8], segments: [Double])] = [:]
         ) {
             d.append(contentsOf: Array("JwwData.".utf8))
             u32(700)
@@ -96,9 +98,13 @@ struct SwiftJWWTests {
                 zeros(16)
             }  // SXF color print
             for _ in 0..<33 { zeros(16) }  // SXF ltype pattern
-            for _ in 0..<33 {
-                emptyStr()
-                zeros(4 + 80)
+            for slot in 0..<33 {
+                let type = sxfLineTypes[slot]
+                rawStr(type?.name ?? [])
+                u32(type?.segments.count ?? 0)
+                for i in 0..<10 {
+                    f64(i < (type?.segments.count ?? 0) ? type?.segments[i] ?? 0 : 0)
+                }
             }  // SXF ltype param
             for _ in 0..<10 { zeros(8 * 3 + 4) }  // Moji[1..10]
             zeros(8 * 3)
@@ -144,9 +150,9 @@ struct SwiftJWWTests {
         }
         mutating func mojiFields(
             _ text: String, layer: Int = 0, x: Double = 0, y: Double = 0, angleDegrees: Double = 0,
-            flags: Int = 0
+            flags: Int = 0, penStyle: Int = 1
         ) {
-            base(layer: layer, flags: flags)
+            base(penStyle: penStyle, layer: layer, flags: flags)
             f64(x)
             f64(y)
             f64(0)
@@ -159,8 +165,8 @@ struct SwiftJWWTests {
             emptyStr()
             str(text)
         }
-        mutating func tenFields(_ x: Double, _ y: Double, layer: Int = 0) {
-            base(layer: layer)
+        mutating func tenFields(_ x: Double, _ y: Double, layer: Int = 0, penStyle: Int = 1) {
+            base(penStyle: penStyle, layer: layer)
             f64(x)
             f64(y)
             u32(0)

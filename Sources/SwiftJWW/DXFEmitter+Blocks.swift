@@ -1,7 +1,7 @@
 import Foundation
 
 extension DXFEmitter {
-    /// The two blocks every R2000 file has, `*Model_Space` and `*Paper_Space`, both empty.
+    /// The two blocks every R2007 file has, `*Model_Space` and `*Paper_Space`, both empty.
     ///
     /// The entities of the `ENTITIES` section belong to the first, through its block record.
     func defaultBlocks() -> String {

@@ -8,6 +8,7 @@ extension JWW {
         var p = 0
         var version = 0
         var layerGroups: [JWW.LayerGroup] = []
+        var sxfLineTypes: [JWW.SXFLineType] = []
 
         init(_ data: Data) { b = [UInt8](data) }
 
@@ -152,11 +153,7 @@ extension JWW {
                     try skip(8)
                 }  // SXF color print
                 for _ in 0..<33 { try skip(4 * 4) }  // SXF ltype pattern
-                for _ in 0..<33 {
-                    try skipString()
-                    try skip(4)
-                    for _ in 0..<10 { try skip(8) }
-                }  // SXF ltype param
+                sxfLineTypes = try readSXFLineTypes()
             }
             for _ in 0..<10 {
                 try skip(8 * 3)
@@ -206,6 +203,25 @@ extension JWW {
                 }
             }
             for g in 0..<16 { layerGroups[g].name = JWW.decodeCP932(try jwString()) }
+        }
+
+        /// The 33 SXF line type parameters: a name, how many segment lengths are used, and ten
+        /// lengths.
+        ///
+        /// Slot `n` is line type number `30 + n`. Slot 0 stands for no line type, and a slot with
+        /// neither a name nor a length is one the user has not defined.
+        mutating func readSXFLineTypes() throws -> [JWW.SXFLineType] {
+            var found: [JWW.SXFLineType] = []
+            for slot in 0..<33 {
+                let name = JWW.decodeCP932(try jwString())
+                let used = try u32()
+                var lengths: [Double] = []
+                for _ in 0..<10 { lengths.append(try f64()) }
+                let segments = Array(lengths.prefix(max(0, used)))
+                guard slot > 0, !name.isEmpty || !segments.isEmpty else { continue }
+                found.append(JWW.SXFLineType(number: 30 + slot, name: name, segments: segments))
+            }
+            return found
         }
 
         // MARK: entity base (CData)
@@ -284,7 +300,7 @@ extension JWW {
             }
             return JWW.Drawing(
                 version: version, elements: elements, blocks: blocks, counts: counts,
-                layerGroups: layerGroups)
+                layerGroups: layerGroups, sxfLineTypes: sxfLineTypes)
         }
 
         /// Read one MFC object: resolve its class tag, then deserialize the entity. `CDataList` (a block
@@ -427,21 +443,25 @@ extension JWW {
         /// Dimension = base + dimension line + value text, plus (v4.20+) a mode word, two witness
         /// lines, two arrow points and two reference points.
         ///
-        /// The parts are kept in that order; ``JWW/Dimension`` reads them back as one object.
+        /// The parts are kept in that order; ``JWW/Dimension`` reads them back as one object. Each
+        /// part's line type is kept beside them.
         mutating func readSunpou() throws -> JWW.Element {
             let base = try readBase()
-            var parts: [JWW.Entity] = []
-            parts.append(try readSen().entity)  // dimension line
-            parts.append(try readMoji().entity)  // value text
+            var parts: [JWW.Element] = []
+            parts.append(try readSen())  // dimension line
+            parts.append(try readMoji())  // value text
             if version >= 420 {
                 _ = try u16()  // SXF mode
-                parts.append(try readSen().entity)
-                parts.append(try readSen().entity)  // witness lines
+                parts.append(try readSen())
+                parts.append(try readSen())  // witness lines
                 // two arrow points, then two reference points
-                for _ in 0..<4 { parts.append(try readTen().entity) }
+                for _ in 0..<4 { parts.append(try readTen()) }
             }
-            return JWW.Element(
-                entity: .dimension(parts: parts, layer: base.layer), attributes: base.attributes)
+            var element = JWW.Element(
+                entity: .dimension(parts: parts.map(\.entity), layer: base.layer),
+                attributes: base.attributes)
+            element.partLineTypes = parts.map(\.attributes.lineType)
+            return element
         }
     }
 }

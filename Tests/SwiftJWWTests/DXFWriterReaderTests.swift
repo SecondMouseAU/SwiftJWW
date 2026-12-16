@@ -60,10 +60,10 @@ struct DXFWriterReaderTests {
         try DXF.read(text: DXFWriter.string(drawing, options: options))
     }
 
-    // MARK: what R12 gave is what R2000 gives
+    // MARK: what R12 gave is what R2007 gives
 
     /// The entities SwiftDXF read from this drawing when the writer declared R12 (`AC1009`), kept
-    /// here so the move to R2000 is held to them: the same kinds, places, layers and text.
+    /// here so a later version is held to them: the same kinds, places, layers and text.
     static let expectedEntities = [
         "line 0-0 1 (0.0000, 0.0000, 0.0000) (10.0000, 5.0000, 0.0000)",
         "arc 0-0 1 (1.0000, 2.0000, 0.0000) 3.0000 0.0000 180.0000",
@@ -94,7 +94,7 @@ struct DXFWriterReaderTests {
         let insert = try #require(read.references.first)
         #expect(insert.insertion == DXF.Point(2, 3, 0))
         #expect(insert.layer == "0-0")
-        // The writer's own blocks, without the model space and paper space block every R2000 file
+        // The writer's own blocks, without the model space and paper space block every R2007 file
         // has, which the R12 file had not.
         let blocks = read.blocks.filter {
             !$0.name.hasPrefix("*Model") && !$0.name.hasPrefix("*Paper")
@@ -125,11 +125,11 @@ struct DXFWriterReaderTests {
 
     // MARK: the version, the unit and the style
 
-    @Test("the drawing says R2000 and millimetres, metric, with a handle seed")
+    @Test("the drawing says R2007 and millimetres, metric, with a handle seed")
     func versionAndUnit() throws {
         for option in DXFWriterStructureTests.options {
             let read = try read(drawing, option)
-            #expect(read.version == "AC1015", "\(option)")
+            #expect(read.version == "AC1021", "\(option)")
             #expect(read.insUnits == 4, "\(option)")
             #expect(read.measurement == 1, "\(option)")
             #expect(read.warnings.isEmpty, "\(option): \(read.warnings)")
@@ -150,15 +150,16 @@ struct DXFWriterReaderTests {
         #expect(dimension.textOverride == "500")
     }
 
-    @Test("the Japanese text arrives as written, from its \\U+XXXX escapes")
-    func escapedText() throws {
-        let read = try read(drawing)
+    @Test("the Japanese text arrives as written, from UTF-8 with no escapes")
+    func japaneseText() throws {
+        let read = try DXF.read(data: Data(DXFWriter.string(drawing).utf8))
         let strings = read.entities.compactMap { entity -> String? in
             if case .text(_, _, _, let string, _, _) = entity { return string }
             return nil
         }
         #expect(strings == ["A", "寸法 A°"])
-        #expect(DXFWriter.string(drawing).contains("\\U+5BF8\\U+6CD5 A\\U+00B0"))
+        #expect(DXFWriter.string(drawing).contains("\n寸法 A°\n"))
+        #expect(!DXFWriter.string(drawing).contains("\\U+"))
     }
 
     // MARK: the handle is the identity

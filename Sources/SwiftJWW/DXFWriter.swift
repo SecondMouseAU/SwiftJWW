@@ -1,18 +1,20 @@
 import Foundation
 
-/// Writes a ``JWW/Drawing`` as an ASCII **DXF**.
+/// Writes a ``JWW/Drawing`` as a **DXF** in text form (not binary), encoded in UTF-8.
 ///
 /// Maps JWW entities to DXF: line→`LINE`, full circle→`CIRCLE`, circular arc→`ARC`,
 /// elliptical arc→`ELLIPSE`, point→`POINT`, text→`TEXT`, block insert→`INSERT`, and a dimension
 /// record with its measured points→`DIMENSION`. Each record has a handle (group 5), and its layer is
 /// named `<group>-<layer>` in hexadecimal, as Jw_cad names it in its own DXF and DWG export: layer
-/// 14 of group 0 is `0-E`.
+/// 14 of group 0 is `0-E`. Each entity names its line type (group 6): `Continuous` for a solid line,
+/// and for the others the name Jw_cad's export uses, such as `DASHED1` or `CENTER1`.
 ///
-/// The `HEADER` declares `$ACADVER` `AC1015` (R2000) and `$INSUNITS` 4, millimetres;
-/// ``Options/fullSize`` says which millimetres. The file has the structure R2000 asks of one: owners
-/// and subclass markers on every record, block records, the nine tables, layouts. The package's
-/// `docs/index.md` ("Header and unit") says what is written and which readers were run on it;
-/// AutoCAD was not one.
+/// The `HEADER` declares `$ACADVER` `AC1021` (R2007) and `$INSUNITS` 4, millimetres;
+/// ``Options/fullSize`` says which millimetres. The text is UTF-8, as that version is, with no
+/// escapes: a caller that stores ``string(_:options:)`` itself must encode it as UTF-8. The file
+/// has the structure R2007 asks of one: owners and subclass markers on every record, block records,
+/// the nine tables, layouts. The package's `docs/index.md` ("Header and unit") says what is written
+/// and which readers were run on it; AutoCAD was not one.
 public enum DXFWriter {
 
     /// What the writer does beyond copying each entity as it is drawn.
@@ -143,7 +145,7 @@ public enum DXFWriter {
         // The tables take handles too, so they are built before the header, which names the next.
         let tables = emitter.tables()
         var s = "999\nSwiftJWW\n"
-        s += header(handseed: emitter.nextHandleText)
+        s += header(handseed: emitter.nextHandleText, lineTypeScale: emitter.lineTypeScale)
         s += DXFEmitter.classes
         s += tables
         s += "0\nSECTION\n2\nBLOCKS\n" + emitter.defaultBlocks() + blocks
@@ -171,23 +173,17 @@ public enum DXFWriter {
         (1...255).contains(c) ? "\(c)" : "7"
     }
 
-    /// Prepare a (Unicode) string for a DXF group-1 value.
-    ///
-    /// Strips newlines, and escapes every non-ASCII character as the DXF `\U+XXXX` unicode
-    /// escape, so the text does not depend on a code page (the `HEADER` carries no `$DWGCODEPAGE`).
-    /// Readers differ in whether they decode the escape; `docs/index.md` ("Readers run on the DXF")
-    /// says which did.
+    /// The characters that end a line, so that none may be inside a DXF value.
+    static let lineBreaks: Set<Unicode.Scalar> = [
+        "\n", "\u{B}", "\u{C}", "\r", "\u{85}", "\u{2028}", "\u{2029}",
+    ]
+
+    /// A string as one DXF value: a space for each line break, and every other character as it is.
     static func dxfText(_ s: String) -> String {
-        var out = ""
-        for u in s.unicodeScalars {
-            if u == "\n" || u == "\r" {
-                out += " "
-            } else if u.value < 0x80 {
-                out.unicodeScalars.append(u)
-            } else {
-                out += String(format: "\\U+%04X", u.value)
-            }
+        var out = String.UnicodeScalarView()
+        for scalar in s.unicodeScalars {
+            out.append(lineBreaks.contains(scalar) ? " " : scalar)
         }
-        return out
+        return String(out)
     }
 }

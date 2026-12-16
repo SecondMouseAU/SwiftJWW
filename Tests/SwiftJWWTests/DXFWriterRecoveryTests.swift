@@ -56,7 +56,7 @@ struct DXFWriterRecoveryTests {
         let output = DXFWriter.output(dimensions.drawing(sample))
         let dxf = try ReferenceDXF(text: output.text)
         #expect(dxf.entities.map(\.type) == ["LINE", "LINE", "LINE", "POINT", "POINT", "TEXT"])
-        // Only the two blocks every R2000 file has: no anonymous block for a dimension.
+        // Only the two blocks every R2007 file has: no anonymous block for a dimension.
         #expect(dxf.blocks.keys.sorted() == ["*Model_Space", "*Paper_Space"])
         #expect(output.report == DXFWriter.Report(appliedScales: [0: 1]))
     }

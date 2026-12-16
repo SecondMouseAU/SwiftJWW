@@ -17,7 +17,7 @@ struct RealFileBlockTests {
         let written = try ReferenceDXF(text: DXFWriter.string(dwg, options: options))
         let flat = JWW.Drawing(
             version: dwg.version, elements: expansion.elements, blocks: [:], counts: dwg.counts,
-            layerGroups: dwg.layerGroups)
+            layerGroups: dwg.layerGroups, sxfLineTypes: dwg.sxfLineTypes)
         let expected = try ReferenceDXF(text: DXFWriter.string(flat, options: options))
         let report = DrawingComparison.compare(expected, with: written)
         print(report.summary(name))

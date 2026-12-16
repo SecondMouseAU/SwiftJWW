@@ -4,10 +4,11 @@ extension DXFEmitter {
     /// The `CLASSES` section: the one class the file's objects need, `LAYOUT`.
     static let classes =
         "0\nSECTION\n2\nCLASSES\n0\nCLASS\n1\nLAYOUT\n2\nAcDbLayout\n3\nObjectDBX Classes\n"
-        + "90\n0\n280\n0\n281\n0\n0\nENDSEC\n"
+        // 91 counts the objects of the class, the two layouts.
+        + "90\n0\n91\n2\n280\n0\n281\n0\n0\nENDSEC\n"
 
     /// The `OBJECTS` section: the root dictionary with `ACAD_GROUP` (empty) and `ACAD_LAYOUT`, and
-    /// the two layouts, `Model` and `Layout1`, which R2000 needs for model space and paper space.
+    /// the two layouts, `Model` and `Layout1`, which R2007 needs for model space and paper space.
     func objects() -> String {
         let root = structure.rootDictionary
         var s = "0\nSECTION\n2\nOBJECTS\n"

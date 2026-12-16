@@ -10,7 +10,7 @@ extension DXFEmitter {
     /// - Returns: The handle of the `DIMENSION`.
     @discardableResult
     mutating func emitDimension(
-        _ d: DXFDimension, members: [JWW.Entity], group: Int, layer: Int, color: Int,
+        _ d: DXFDimension, members: [Member], group: Int, layer: Int, color: Int, lineType: Int,
         into s: inout String
     ) -> String {
         func p(_ code: Int, _ v: String) { s += "\(code)\n\(v)\n" }
@@ -25,6 +25,7 @@ extension DXFEmitter {
         p(330, owner)
         p(100, "AcDbEntity")
         p(8, layerName(group: group, layer: layer))
+        p(6, lineTypeName(lineType))
         p(62, DXFWriter.aci(color))
         p(100, "AcDbDimension")
         p(2, name)
@@ -51,7 +52,9 @@ extension DXFEmitter {
 
         var block = ""
         let outer = beginBlock(name, flags: 1, into: &block)
-        for member in members { emit(member, group: group, into: &block) }
+        for member in members {
+            emit(member.entity, group: group, lineType: member.lineType, into: &block)
+        }
         endBlock(restoring: outer, into: &block)
         anonymousBlocks.append(block)
         return dimensionHandle
@@ -60,7 +63,8 @@ extension DXFEmitter {
     /// Writes a dimension rebuilt from loose pieces as a `DIMENSION`, with the pieces in its block.
     ///
     /// The pieces are the elements the recovery used, in the order of their indices, written at
-    /// the scale of the dimension's layer group.
+    /// the scale of the dimension's layer group, each with its own line type. The `DIMENSION`
+    /// takes the line type of its dimension line.
     ///
     /// - Returns: The handle of the `DIMENSION`.
     mutating func emitRecovered(
@@ -68,9 +72,15 @@ extension DXFEmitter {
     ) -> String {
         let attributes = recovered.dimension.attributes
         let scale = scale(ofGroup: attributes.layerGroup)
-        let members = recovered.elementIndices.map { drawing.elements[$0].entity.scaled(by: scale) }
+        let members: [Member] = recovered.elementIndices.map {
+            let element = drawing.elements[$0]
+            return (element.entity.scaled(by: scale), element.attributes.lineType)
+        }
+        // The value text's line type draws nothing, so it is not the dimension's.
+        let line = recovered.pieces.first { $0.role == .dimensionLine }
         return emitDimension(
             dimension.scaled(by: scale), members: members, group: attributes.layerGroup,
-            layer: attributes.layer, color: attributes.color, into: &s)
+            layer: attributes.layer, color: attributes.color,
+            lineType: line.map { drawing.elements[$0.index].attributes.lineType } ?? 1, into: &s)
     }
 }

@@ -1,7 +1,11 @@
 import Foundation
 
-/// The state of one DXF while it is written: handles, the layers used and the dimension blocks.
+/// The state of one DXF while it is written: handles, the layers and line types used and the
+/// dimension blocks.
 struct DXFEmitter {
+    /// An entity of a dimension's block with its line type number.
+    typealias Member = (entity: JWW.Entity, lineType: Int)
+
     let drawing: JWW.Drawing
     let options: DXFWriter.Options
     /// The records every file has and the handles they took before any entity.
@@ -10,6 +14,10 @@ struct DXFEmitter {
     var anonymousBlocks: [String] = []
     /// The layers written so far, by name, each with the JWW layer name it stands for.
     var layers: [String: String] = [:]
+    /// The line type of each JWW line type number of the drawing.
+    let lineTypes: DXFLineTypes
+    /// The line type numbers written so far that are not the solid line.
+    var usedLineTypes = Set<Int>()
     /// The block records of the blocks written so far, in the order of the `BLOCK_RECORD` table.
     var blockRecords: [(name: String, handle: String, layout: String)] = []
     /// The handle of the block record of the space or block being written, which owns its entities.
@@ -19,6 +27,7 @@ struct DXFEmitter {
     init(drawing: JWW.Drawing, options: DXFWriter.Options) {
         self.drawing = drawing
         self.options = options
+        lineTypes = DXFLineTypes(drawing)
         var handles = DXFHandles()
         let structure = DXFStructure(handles: &handles)
         self.handles = handles
@@ -65,6 +74,25 @@ struct DXFEmitter {
         return name
     }
 
+    /// The name of the DXF line type for a JWW line type number, which it records as used.
+    mutating func lineTypeName(_ number: Int) -> String {
+        let type = lineTypes[number]
+        if type != DXFLineTypes.continuous { usedLineTypes.insert(number) }
+        return DXFWriter.dxfText(type.name)
+    }
+
+    /// The `$LTSCALE` to declare, nil when it is 1 or no line type written has a pattern.
+    ///
+    /// The patterns are in millimetres of paper. At full size they take the scale of the
+    /// write-target layer group, as in Jw_cad's own export.
+    var lineTypeScale: Double? {
+        guard usedLineTypes.contains(where: { !lineTypes[$0].pattern.isEmpty }),
+            let write = drawing.layerGroups.first(where: { $0.state == 3 })
+        else { return nil }
+        let factor = scale(ofGroup: write.index)
+        return factor == 1 ? nil : factor
+    }
+
     // MARK: elements
 
     /// Writes an element with its coordinates multiplied by `scale`.
@@ -73,24 +101,34 @@ struct DXFEmitter {
     /// written as its drawn parts.
     mutating func emit(_ element: JWW.Element, scale: Double, into s: inout String) {
         let attributes = element.attributes
-        if case .dimension(let parts, let layer) = element.entity,
-            let record = JWW.Dimension(element), let dimension = DXFDimension(record: record)
-        {
-            emitDimension(
-                dimension.scaled(by: scale),
-                members: parts.prefix(JWW.Dimension.PartLayout.drawn.upperBound).map {
-                    $0.scaled(by: scale)
-                },
-                group: attributes.layerGroup, layer: layer, color: attributes.color, into: &s)
+        guard case .dimension(let parts, let layer) = element.entity else {
+            emit(
+                element.entity.scaled(by: scale), group: attributes.layerGroup,
+                lineType: attributes.lineType, into: &s)
             return
         }
-        emit(element.entity.scaled(by: scale), group: attributes.layerGroup, into: &s)
+        // A part read from a file has its own line type; otherwise it takes the record's.
+        let own = element.partLineTypes.count == parts.count ? element.partLineTypes : []
+        let members: [Member] = parts.enumerated().map { index, part in
+            (part.scaled(by: scale), own.isEmpty ? attributes.lineType : own[index])
+        }
+        if let record = JWW.Dimension(element), let dimension = DXFDimension(record: record) {
+            emitDimension(
+                dimension.scaled(by: scale),
+                members: Array(members.prefix(JWW.Dimension.PartLayout.drawn.upperBound)),
+                group: attributes.layerGroup, layer: layer, color: attributes.color,
+                lineType: attributes.lineType, into: &s)
+            return
+        }
+        for member in members {
+            emit(member.entity, group: attributes.layerGroup, lineType: member.lineType, into: &s)
+        }
     }
 
     // MARK: entity emit
 
     /// Writes an entity whose coordinates are final.
-    mutating func emit(_ e: JWW.Entity, group: Int, into s: inout String) {
+    mutating func emit(_ e: JWW.Entity, group: Int, lineType: Int, into s: inout String) {
         func p(_ code: Int, _ v: String) { s += "\(code)\n\(v)\n" }
         func num(_ v: Double) -> String { DXFWriter.number(v) }
         func normDeg(_ x: Double) -> Double {
@@ -99,14 +137,15 @@ struct DXFEmitter {
         }
         let deg = 180.0 / Double.pi
         func aci(_ c: Int) -> String { DXFWriter.aci(c) }
-        /// The first groups every entity has: its type, handle, owner, layer and colour, and the
-        /// marker of the subclass that follows them.
+        /// The first groups every entity has: its type, handle, owner, layer, line type and colour,
+        /// and the marker of the subclass that follows them.
         func head(_ type: String, _ layer: Int, _ color: Int, subclass: String) {
             p(0, type)
             p(5, handle())
             p(330, owner)
             p(100, "AcDbEntity")
             p(8, layerName(group: group, layer: layer))
+            p(6, lineTypeName(lineType))
             p(62, aci(color))
             p(100, subclass)
         }
@@ -187,7 +226,7 @@ struct DXFEmitter {
             p(40, num(height > 0 ? height : 2.5))
             p(1, DXFWriter.dxfText(string))
             if abs(angleRad) > 1e-9 { p(50, num(angleRad * deg)) }
-            // R2000 closes a TEXT with a second marker, ahead of the vertical alignment it omits.
+            // R13 and later close a TEXT with a second marker, ahead of the vertical alignment it omits.
             p(100, "AcDbText")
 
         case .insert(let def, let at, let scaleX, let scaleY, let rotationRad, let layer, let color):
@@ -203,7 +242,7 @@ struct DXFEmitter {
 
         case .dimension(let parts, _):
             // Decomposed: dimension line, text, witness lines, arrows.
-            for part in parts { emit(part, group: group, into: &s) }
+            for part in parts { emit(part, group: group, lineType: lineType, into: &s) }
         }
     }
 }

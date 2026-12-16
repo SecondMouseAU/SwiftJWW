@@ -49,10 +49,10 @@ extension JWW.Drawing {
                 case .insert(let def, let at, let scaleX, let scaleY, let rotation, _, _) =
                     element.entity
             else {
-                let entity =
-                    chain.isEmpty ? element.entity : element.entity.transformed(by: transform)
-                out.append(
-                    JWW.Element(entity: entity, attributes: element.attributes, references: chain))
+                var member = element
+                if !chain.isEmpty { member.entity = element.entity.transformed(by: transform) }
+                member.references = chain
+                out.append(member)
                 continue
             }
             let reference = JWW.BlockReference(

@@ -93,7 +93,7 @@ struct DXFWriterLayerTests {
         let dxf = try ReferenceDXF(text: DXFWriter.string(dwg))
         let named = try #require(dxf.layers.first { $0.text(2) == "0-E" })
         #expect(named.text(1001) == "AcAecLayerStandard")
-        #expect(named.groups[1000] == ["", DXFWriter.dxfText("寸法")])
+        #expect(named.groups[1000] == ["", "寸法"])
         let unnamed = try #require(dxf.layers.first { $0.text(2) == "0-1" })
         #expect(unnamed.groups[1000] == nil)
         // The application the description is stored under is registered.
@@ -101,7 +101,7 @@ struct DXFWriterLayerTests {
             dxf.tableRecords.contains { $0.type == "APPID" && $0.text(2) == "AcAecLayerStandard" })
     }
 
-    @Test("with no layer named the only application is the ACAD every R2000 file registers")
+    @Test("with no layer named the only application is the ACAD every R2007 file registers")
     func noDescriptions() throws {
         let dxf = try ReferenceDXF(
             text: DXFWriter.string(helper.drawing([entity(group: 0, layer: 2)])))
