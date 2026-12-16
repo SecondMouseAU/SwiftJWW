@@ -5,7 +5,7 @@ tagging date for the annotated tags 1.0.0 to 1.2.2, the commit date for the ligh
 them. Both are in the local time they were recorded in (UTC+10 or UTC+11); for 1.5.0, 2.0.0 and 2.1.0
 the UTC date is the day before. Changes that can stop existing code compiling are called out.
 
-## Unreleased
+## 2.3.0 (2026-12-16)
 
 **The DXF is R2007 (`AC1021`) and UTF-8, so Japanese arrives as Unicode**
 ([#56](https://github.com/SecondMouseAU/SwiftJWW/issues/56)). 2.2.0 declared `AC1015` and wrote each
