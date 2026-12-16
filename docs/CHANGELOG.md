@@ -22,6 +22,15 @@ and not in a name, so a Japanese line type name reached its caller as a string o
   GDAL 3.13.3 does, unless `DXF_ENCODING=UTF-8` is set.
 - AutoCAD has not been run on this output, as on no earlier one.
 
+**The reader no longer loses Japanese text** ([#58](https://github.com/SecondMouseAU/SwiftJWW/issues/58)).
+
+- A block definition's name is decoded from CP932, as every other string is. It was decoded as UTF-8,
+  so a Japanese name came out as `U+FFFD`.
+- A string with a byte that CP932 does not decode keeps every other character, with `U+FFFD` for that
+  byte. One such byte used to cost all the Japanese in the string.
+- `Drawing.undecodedStrings` is new: each such string, with the bytes the file holds. `jww2dxf` says how
+  many there were.
+
 **The DXF names each entity's line type** ([#56](https://github.com/SecondMouseAU/SwiftJWW/issues/56)).
 The reader kept each object's line type and `DXFWriter` never wrote it, so centre lines, dashed lines
 and solid lines were the same in the DXF. Additive, so the release that carries it is a minor one. The

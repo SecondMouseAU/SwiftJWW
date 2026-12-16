@@ -9,6 +9,7 @@ extension JWW {
         var version = 0
         var layerGroups: [JWW.LayerGroup] = []
         var sxfLineTypes: [JWW.SXFLineType] = []
+        var undecodedStrings: [JWW.UndecodedString] = []
 
         init(_ data: Data) { b = [UInt8](data) }
 
@@ -57,6 +58,15 @@ extension JWW {
             return Array(b[p..<p + n])
         }
         mutating func skipString() throws { _ = try jwString() }
+
+        /// A string in CP932, noted in ``undecodedStrings`` when not all of it decodes.
+        mutating func readText() throws -> String {
+            let raw = try jwString()
+            if let whole = JWW.decodeWholeCP932(raw) { return whole }
+            let text = JWW.decodeCP932(raw)
+            undecodedStrings.append(JWW.UndecodedString(bytes: raw, text: text))
+            return text
+        }
 
         // MARK: header (faithful port of jwwlib JWWDocument::ReadHeader)
 
@@ -199,10 +209,10 @@ extension JWW {
         mutating func readLayerNames() throws {
             for g in 0..<16 {
                 for l in 0..<16 {
-                    layerGroups[g].layers[l].name = JWW.decodeCP932(try jwString())
+                    layerGroups[g].layers[l].name = try readText()
                 }
             }
-            for g in 0..<16 { layerGroups[g].name = JWW.decodeCP932(try jwString()) }
+            for g in 0..<16 { layerGroups[g].name = try readText() }
         }
 
         /// The 33 SXF line type parameters: a name, how many segment lengths are used, and ten
@@ -213,7 +223,7 @@ extension JWW {
         mutating func readSXFLineTypes() throws -> [JWW.SXFLineType] {
             var found: [JWW.SXFLineType] = []
             for slot in 0..<33 {
-                let name = JWW.decodeCP932(try jwString())
+                let name = try readText()
                 let used = try u32()
                 var lengths: [Double] = []
                 for _ in 0..<10 { lengths.append(try f64()) }
@@ -298,9 +308,11 @@ extension JWW {
                 case .skip: break
                 }
             }
-            return JWW.Drawing(
+            var drawing = JWW.Drawing(
                 version: version, elements: elements, blocks: blocks, counts: counts,
                 layerGroups: layerGroups, sxfLineTypes: sxfLineTypes)
+            drawing.undecodedStrings = undecodedStrings
+            return drawing
         }
 
         /// Read one MFC object: resolve its class tag, then deserialize the entity. `CDataList` (a block
@@ -358,7 +370,7 @@ extension JWW {
                 let num = try u32()
                 _ = try u32()
                 _ = try u32()  // number, reffered, time
-                let nameRaw = try jwString()
+                let fullName = try readText()
                 let memberCount = try readCount()  // CObList of member entities
                 var members: [JWW.Element] = []
                 var solids = 0
@@ -371,9 +383,7 @@ extension JWW {
                     case .blockDef, .skip: break
                     }
                 }
-                let name =
-                    String(decoding: nameRaw, as: UTF8.self).components(separatedBy: "@@").first
-                    ?? ""
+                let name = fullName.components(separatedBy: "@@").first ?? ""
                 return .blockDef(
                     JWW.BlockDef(number: num, name: name, elements: members, solidCount: solids))
             case "CDataSunpou":
@@ -433,11 +443,11 @@ extension JWW {
             _ = try f64()
             let angleDegrees = try f64()  // m_degKakudo: the file stores degrees
             _ = try jwString()  // font name
-            let raw = try jwString()  // text (CP932): decode to Unicode now
+            let string = try readText()
             return JWW.Element(
                 entity: .text(
                     at: at, height: sy, width: sx, angleRad: angleDegrees * .pi / 180,
-                    string: JWW.decodeCP932(raw), layer: base.layer, color: base.penColor),
+                    string: string, layer: base.layer, color: base.penColor),
                 attributes: base.attributes)
         }
         /// Dimension = base + dimension line + value text, plus (v4.20+) a mode word, two witness

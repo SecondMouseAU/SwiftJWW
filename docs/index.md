@@ -117,6 +117,12 @@ stores: the top-level fills plus each block definition's, counted once. `BlockEx
 is the total the expanded drawing holds: the top-level fills, plus each expanded insert's block
 count.
 
+Strings (layer, group, line type and block names, and text) are decoded from CP932 when the file is
+read. A byte that is part of no character becomes `U+FFFD`, and the rest of the string is decoded.
+`Drawing.undecodedStrings` lists each string where that happened, with the file's bytes, so nothing is
+lost without a word: it is empty when everything decoded. `jww2dxf` prints how many there were. A font
+name and the header's memo are not read.
+
 `text.angleRad` is in radians. The file stores the angle in degrees; earlier releases passed the stored
 number through unconverted, so a text turned 90 degrees read as 90 radians.
 
