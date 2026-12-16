@@ -148,6 +148,14 @@ are inferred, so a consumer should treat them as such. `Report.recoveredDimensio
 from `recoveredDimensionPieces` and no longer settable, which breaks code that assigns it or passes it
 to `Report.init`.
 
+**Line types in the DXF.** Every entity names its line type (group 6), with an `LTYPE` record for each
+one used, so a centre line, a dashed line and an outline can be told apart. A solid line is
+`Continuous`, and the others take the names of Jw_cad's own DXF export (`DASHED1`, `CENTER1`,
+`PHANTOM1`, `DOT` and so on), or for SXF line types the names the file's header gives, which
+`Drawing.sxfLineTypes` also holds (a drawing made from another's elements passes it on). Numbers 4,
+8, 11 to 19 and 31 to 46 are not checked against the export; [Line types](docs/index.md#line-types)
+gives the table.
+
 **Scale in the DXF.** The writer keeps drawn coordinates unless `DXFWriter.Options.fullSize` is set.
 With it, each element is multiplied by the scale of its own layer group (a group at 1:80 by 80), so a
 part drawn at 1:10 has the bounds of the same part drawn at 1:1, and the measured length of a

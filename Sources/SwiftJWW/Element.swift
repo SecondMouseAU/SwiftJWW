@@ -11,6 +11,9 @@ extension JWW {
         public var attributes: Attributes
         /// The block references this element was expanded from, outermost first, or none.
         public var references: [BlockReference]
+        /// The line type number of each part of a dimension record, which carries its own, in the
+        /// order of the parts; empty for any other entity and for one not read from a file.
+        var partLineTypes: [Int] = []
 
         /// The structured form of a dimension; nil for any other entity.
         public var dimension: Dimension? { Dimension(self) }

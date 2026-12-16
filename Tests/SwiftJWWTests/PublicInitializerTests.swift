@@ -215,4 +215,17 @@ struct PublicInitializerTests {
         #expect(scaled.entities[1].number(11) == 2480 && scaled.entities[1].number(21) == 3360)
         #expect(full.report.appliedScales == [0: 80])
     }
+
+    @Test("a drawing built by hand takes SXF line types, and the writer names its entities by them")
+    func sxfLineTypesByHand() {
+        let type = JWW.SXFLineType(number: 47, name: "chain", segments: [10, 2, 1, 2])
+        let element = JWW.Element(entity: lineAndText()[0], attributes: .init(lineType: 47))
+        let dwg = JWW.Drawing(
+            version: 700, elements: [element], counts: .init(line: 1), sxfLineTypes: [type])
+        #expect(dwg.sxfLineTypes == [type])
+        #expect(DXFWriter.string(dwg).contains("\n6\nchain\n"))
+        // Without them the number names nothing, and the line is written as solid.
+        let bare = JWW.Drawing(version: 700, elements: [element], counts: .init(line: 1))
+        #expect(!DXFWriter.string(bare).contains("chain"))
+    }
 }

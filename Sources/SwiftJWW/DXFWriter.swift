@@ -6,7 +6,8 @@ import Foundation
 /// elliptical arc→`ELLIPSE`, point→`POINT`, text→`TEXT`, block insert→`INSERT`, and a dimension
 /// record with its measured points→`DIMENSION`. Each record has a handle (group 5), and its layer is
 /// named `<group>-<layer>` in hexadecimal, as Jw_cad names it in its own DXF and DWG export: layer
-/// 14 of group 0 is `0-E`.
+/// 14 of group 0 is `0-E`. Each entity names its line type (group 6): `Continuous` for a solid line,
+/// and for the others the name Jw_cad's export uses, such as `DASHED1` or `CENTER1`.
 ///
 /// The `HEADER` declares `$ACADVER` `AC1015` (R2000) and `$INSUNITS` 4, millimetres;
 /// ``Options/fullSize`` says which millimetres. The file has the structure R2000 asks of one: owners
@@ -143,7 +144,7 @@ public enum DXFWriter {
         // The tables take handles too, so they are built before the header, which names the next.
         let tables = emitter.tables()
         var s = "999\nSwiftJWW\n"
-        s += header(handseed: emitter.nextHandleText)
+        s += header(handseed: emitter.nextHandleText, lineTypeScale: emitter.lineTypeScale)
         s += DXFEmitter.classes
         s += tables
         s += "0\nSECTION\n2\nBLOCKS\n" + emitter.defaultBlocks() + blocks

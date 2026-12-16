@@ -4,16 +4,19 @@ title: Components index
 resource: https://github.com/SecondMouseAU/SwiftJWW
 tags: [index]
 description: Public modules / API surfaces exposed by SwiftJWW.
-timestamp: 2026-12-03
+timestamp: 2026-12-16
 ---
 
 # Components
 
 - **`SwiftJWW`** (library): parses a `.jww` file into typed 2D entities (lines, arcs, circles,
   ellipses, points, text, block inserts, dimensions) with their layer group, line type and colour,
-  reads the layer groups with their scales, expands blocks, counts the solid fills it skips (at the
-  top level and in each block definition), reads or recovers dimensions as one object, and converts
-  the drawing to DXF. The DXF is R2000 (`$ACADVER` `AC1015`; 2.0.0 and earlier declared R12), with
+  reads the layer groups with their scales and the SXF line types the header names
+  (`Drawing.sxfLineTypes`), expands blocks, counts the solid fills it skips (at the top level and in
+  each block definition), reads or recovers dimensions as one object, and converts the drawing to
+  DXF, where every entity names its line type with the names of Jw_cad's own export (`docs/index.md`,
+  "Line types", says which numbers are not checked against it). The DXF is R2000 (`$ACADVER`
+  `AC1015`; 2.0.0 and earlier declared R12), with
   the least structure `ezdxf`'s notes list for one: a `HEADER` with `$INSUNITS` 4 (millimetres: real
   ones with full-size coordinates, paper ones at the drawn scale without), `$MEASUREMENT` 1 and a
   `$HANDSEED`; a `CLASSES` section; the nine tables with their `BLOCK_RECORD`s; handles, owners and

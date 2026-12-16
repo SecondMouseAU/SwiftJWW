@@ -4,17 +4,17 @@ extension DXFEmitter {
     /// The dimension style every `DIMENSION` names and the `DIMSTYLE` table holds.
     static let dimensionStyleName = "Standard"
 
-    /// The linetypes of the `LTYPE` table: the two R2000 needs for entities that take their
-    /// linetype from the layer or the block, then the solid line the layers use.
-    ///
-    /// Each is a line with no pattern, and the record count of the table is taken from here.
-    private static let linetypes = [
-        (name: "ByBlock", description: ""), (name: "ByLayer", description: ""),
-        (name: "Continuous", description: "Solid line"),
-    ]
+    /// The `LTYPE` records: the two R2000 needs for entities that take their line type from the
+    /// layer or the block, the solid line the layers use, then each other line type the entities
+    /// use, in the order of the JWW numbers.
+    private var lineTypeRecords: [DXFLineTypes.LineType] {
+        ["ByBlock", "ByLayer"].map {
+            DXFLineTypes.LineType(name: $0, description: "", pattern: [])
+        } + [DXFLineTypes.continuous] + usedLineTypes.sorted().map { lineTypes[$0] }
+    }
 
-    /// The `TABLES` section: the tables R2000 needs, the layers the entities use and the block
-    /// records of every block written.
+    /// The `TABLES` section: the tables R2000 needs, the layers and line types the entities use and
+    /// the block records of every block written.
     ///
     /// A layer with a JWW name carries it as its description, in the extended data AutoCAD keeps
     /// layer descriptions in. The tables with nothing to list (viewports, views, user coordinate
@@ -24,11 +24,17 @@ extension DXFEmitter {
         s += tableHeader("VPORT", count: 0) + "0\nENDTAB\n"
 
         let ltype = structure.table("LTYPE")
-        s += tableHeader("LTYPE", count: DXFEmitter.linetypes.count)
-        for linetype in DXFEmitter.linetypes {
+        let types = lineTypeRecords
+        s += tableHeader("LTYPE", count: types.count)
+        for type in types {
             s += record(
-                "LTYPE", table: ltype, subclass: "AcDbLinetypeTableRecord", name: linetype.name)
-            s += "70\n0\n3\n\(linetype.description)\n72\n65\n73\n0\n40\n0.0\n"
+                "LTYPE", table: ltype, subclass: "AcDbLinetypeTableRecord",
+                name: DXFWriter.dxfText(type.name))
+            let length = type.pattern.reduce(0) { $0 + abs($1) }
+            s += "70\n0\n3\n\(type.description)\n72\n65\n73\n\(type.pattern.count)\n"
+            s += "40\n\(type.pattern.isEmpty ? "0.0" : DXFWriter.number(length))\n"
+            // 74 is 0 for a plain dash or gap, which R2000 asks for after each.
+            for element in type.pattern { s += "49\n\(DXFWriter.number(element))\n74\n0\n" }
         }
         s += "0\nENDTAB\n"
 

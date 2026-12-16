@@ -5,6 +5,32 @@ tagging date for the annotated tags 1.0.0 to 1.2.2, the commit date for the ligh
 them. Both are in the local time they were recorded in (UTC+10 or UTC+11); for 1.5.0, 2.0.0 and 2.1.0
 the UTC date is the day before. Changes that can stop existing code compiling are called out.
 
+## Unreleased
+
+**The DXF names each entity's line type** ([#56](https://github.com/SecondMouseAU/SwiftJWW/issues/56)).
+The reader kept each object's line type and `DXFWriter` never wrote it, so centre lines, dashed lines
+and solid lines were the same in the DXF. Additive: no public signature changes, so the release that
+carries it is a minor one.
+
+- Every entity, in model space and in a block, names its line type in group 6, and the `LTYPE` table has
+  a record with its pattern for each one used. A solid line is `Continuous`; the others take the names
+  of Jw_cad's own DXF export. Layers stay `Continuous`.
+- `Drawing.sxfLineTypes` and `JWW.SXFLineType` are new: the SXF line types that the header of a file of
+  version 4.20 or later names (31 to 62). The reader skipped that part of the header before. Both
+  `Drawing` initializers take `sxfLineTypes`, empty by default. **A drawing built from another's
+  elements**, to expand or filter it, has to pass it on as it passes `layerGroups`, or its SXF line
+  types are written as solid.
+- The parts of a dimension record keep their own line types, and so do the pieces of a rebuilt
+  dimension. Both were dropped.
+- With `fullSize`, the header declares `$LTSCALE`, the scale of the write-target layer group, when a line
+  type with a pattern is used and that scale is not 1.
+- **Output changes.** A DXF written from the same file differs from 2.2.0's: group 6 on every entity,
+  more `LTYPE` records, later handles in a drawing that has a broken line, and `$LTSCALE` in the case
+  above. A consumer that compares text or handles with an earlier output will see them.
+- **Not checked against Jw_cad's export:** the names of line types 4, 8, 11 to 19 and 31 to 46, which no
+  reference drawing draws with. `docs/index.md` ("Line types") gives the table and what each row rests
+  on.
+
 ## 2.2.0 (2026-12-03)
 
 **`JWW.Point`, `JWW.Drawing.Counts`, `JWW.BlockDef` and `JWW.Drawing` can be built from outside the module** ([#53](https://github.com/SecondMouseAU/SwiftJWW/issues/53)).

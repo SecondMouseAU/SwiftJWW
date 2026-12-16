@@ -116,12 +116,18 @@ public enum JWW {
         public var counts: Counts
         /// The 16 layer groups with their scales and names, empty for a drawing not read from a file.
         public var layerGroups: [LayerGroup] = []
+        /// The SXF line types the file's header names, in number order, empty for a file older than
+        /// version 4.20 and for a drawing built without them.
+        ///
+        /// A drawing made from another's elements takes these from it too, or ``DXFWriter`` writes
+        /// their line types as solid.
+        public var sxfLineTypes: [SXFLineType] = []
 
         /// A drawing of `entities`, whose ``elements`` take each entity's layer and colour, in layer
         /// group 0.
         public init(
             version: Int, entities: [Entity], blocks: [Int: BlockDef] = [:], counts: Counts,
-            layerGroups: [LayerGroup] = []
+            layerGroups: [LayerGroup] = [], sxfLineTypes: [SXFLineType] = []
         ) {
             self.version = version
             self.entities = entities
@@ -129,12 +135,13 @@ public enum JWW {
             self.blocks = blocks
             self.counts = counts
             self.layerGroups = layerGroups
+            self.sxfLineTypes = sxfLineTypes
         }
 
         /// A drawing of `elements`, whose ``entities`` are their geometry.
         public init(
             version: Int, elements: [Element], blocks: [Int: BlockDef] = [:], counts: Counts,
-            layerGroups: [LayerGroup] = []
+            layerGroups: [LayerGroup] = [], sxfLineTypes: [SXFLineType] = []
         ) {
             self.version = version
             self.entities = elements.map(\.entity)
@@ -142,6 +149,7 @@ public enum JWW {
             self.blocks = blocks
             self.counts = counts
             self.layerGroups = layerGroups
+            self.sxfLineTypes = sxfLineTypes
         }
 
         /// The scale denominator of a layer group, nil when the group is out of range or unknown.

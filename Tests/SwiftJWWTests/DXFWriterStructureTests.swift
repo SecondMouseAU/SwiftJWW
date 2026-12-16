@@ -43,6 +43,13 @@ struct DXFWriterStructureTests {
             (name: "bare entities", drawing: bare),
             (name: "one of each kind", drawing: header.mixed),
             (name: "named layer", drawing: header.named),
+            (
+                name: "every line type",
+                drawing: helper.drawing(
+                    DXFLineTypes.standard.keys.sorted().map {
+                        DXFWriterLineTypeTests().line($0)
+                    })
+            ),
             (name: "loose dimension", drawing: recovered),
             (name: "blocks inside blocks", drawing: nested),
         ]
@@ -451,10 +458,7 @@ struct DXFWriterStructureTests {
         #expect(layer.contains { $0.contains("is on layer NOPE, not in LAYER") })
         let named = try mutate { set(&$0, "LAYER", in: "TABLES", name: "0-0", code: 6, to: "Nope") }
         #expect(named.contains { $0.contains("names linetype Nope, which is not in LTYPE") })
-        let entity = try mutate {
-            let i = index(of: "LINE", section: "ENTITIES", in: $0)
-            $0.records[i].groups.append(.init(code: 6, value: "Nope"))
-        }
+        let entity = try mutate { set(&$0, "LINE", in: "ENTITIES", code: 6, to: "Nope") }
         #expect(entity.contains { $0.contains("has linetype Nope, not in LTYPE") })
     }
 

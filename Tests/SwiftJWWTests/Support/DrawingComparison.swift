@@ -14,6 +14,8 @@ import Foundation
 ///   A ratio that is not exactly 1 makes an arc elliptical, even when it differs from 1 by less
 ///   than a billionth, as the circles of `el15` do.
 /// - A line of line type 9 is written on a layer called `ADD_LINE`.
+/// - A line, arc or circle names its line type in group 6, without regard to case. A text and a
+///   point name none, so theirs is not compared.
 /// Anything beyond those is reported as unexplained.
 enum DrawingComparison {
     /// Full-size millimetres within which two coordinates are the same.
@@ -45,7 +47,11 @@ enum DrawingComparison {
         var key: [Double]
         var text = ""
         var ellipse: JWW.Entity?
-        var note: String { "\(kind.rawValue) \(key.map { String(format: "%.3f", $0) })\(text)" }
+        /// The line type name, nil where the two sides are not compared by it.
+        var lineType: String?
+        var note: String {
+            "\(kind.rawValue) \(key.map { String(format: "%.3f", $0) })\(text) \(lineType ?? "")"
+        }
     }
 
     private struct Cell: Hashable {
@@ -84,8 +90,15 @@ enum DrawingComparison {
             report.unexplained.append("block \(ref.definition) could not be expanded")
         }
         var expected: [Item] = []
+        let lineTypes = DXFLineTypes(jww)
         for element in expansion.elements {
+            let start = expected.count
             collect(element.entity, element.attributes, jww, offset, ltscale, &expected)
+            // Every element here is one object, or a dimension record, which no export holds.
+            for index in start..<expected.count
+            where [.line, .arc, .circle].contains(expected[index].kind) {
+                expected[index].lineType = lineTypes[element.attributes.lineType].name
+            }
         }
         let placed = dxf.flattened()
         report.unexplained.append(contentsOf: placed.unsupported.map { "the DXF has \($0)" })
@@ -334,12 +347,14 @@ enum DrawingComparison {
             guard let x2 = e.number(11), let y2 = e.number(21) else { return nil }
             return Item(
                 kind: .line, layer: layerKey(e.layer), anchor: ((x + x2) / 2, (y + y2) / 2),
-                key: [x, y, x2, y2])
+                key: [x, y, x2, y2], lineType: lineType(e))
         case "POINT":
             return Item(kind: .point, layer: layerKey(e.layer), anchor: (x, y), key: [x, y])
         case "CIRCLE":
             guard let r = e.number(40) else { return nil }
-            return Item(kind: .circle, layer: layerKey(e.layer), anchor: (x, y), key: [x, y, r])
+            return Item(
+                kind: .circle, layer: layerKey(e.layer), anchor: (x, y), key: [x, y, r],
+                lineType: lineType(e))
         case "ARC":
             guard let r = e.number(40), let a0 = e.number(50), let a1 = e.number(51) else {
                 return nil
@@ -351,7 +366,8 @@ enum DrawingComparison {
             }
             return Item(
                 kind: .arc, layer: layerKey(e.layer), anchor: (x, y),
-                key: [x, y, r] + onCircle(a0 + span / 2) + onCircle(a0) + onCircle(a0 + span))
+                key: [x, y, r] + onCircle(a0 + span / 2) + onCircle(a0) + onCircle(a0 + span),
+                lineType: lineType(e))
         case "ELLIPSE":
             guard let mx = e.number(11), let my = e.number(21), let ratio = e.number(40),
                 let t0 = e.number(41), let t1 = e.number(42)
@@ -371,9 +387,16 @@ enum DrawingComparison {
         }
     }
 
+    private static func lineType(_ e: ReferenceDXF.Entity) -> String? {
+        e.lineType.isEmpty ? nil : e.lineType
+    }
+
     // MARK: matching
 
     private static func close(_ a: Item, _ b: Item) -> Bool {
+        if let want = a.lineType, let got = b.lineType, want.lowercased() != got.lowercased() {
+            return false
+        }
         let near = { (u: Double, v: Double) in abs(u - v) <= tolerance }
         switch a.kind {
         case .line:
