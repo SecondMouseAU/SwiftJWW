@@ -75,10 +75,10 @@ struct DXFWriterHeaderTests {
         #expect(dxf.header["$INSUNITS"]?[70] == "4")
     }
 
-    @Test("the header declares R2000, in which ELLIPSE and the unit are native")
+    @Test("the header declares R2007, whose file is UTF-8")
     func declaresVersion() throws {
         let dxf = try ReferenceDXF(text: DXFWriter.string(helper.drawing([])))
-        #expect(dxf.header["$ACADVER"]?[1] == "AC1015")
+        #expect(dxf.header["$ACADVER"]?[1] == "AC1021")
     }
 
     @Test("the header declares metric, as millimetres are, and not the R12 handle switch")
@@ -89,7 +89,7 @@ struct DXFWriterHeaderTests {
         #expect(dxf.header["$HANDLING"] == nil)
     }
 
-    @Test("every record but a table's end carries a subclass marker, as R2000 expects")
+    @Test("every record but a table's end carries a subclass marker, as R2007 expects")
     func subclassMarkers() throws {
         let dxf = try ReferenceDXF(text: DXFWriter.string(mixed))
         let records: [ReferenceDXF.Entity] = dxf.entities + dxf.blockRecords + dxf.tableRecords
@@ -129,7 +129,7 @@ struct DXFWriterHeaderTests {
                 let dxf = try ReferenceDXF(text: DXFWriter.string(dwg, options: option))
                 let label = "\(name) drawing with \(option)"
                 #expect(dxf.header["$INSUNITS"]?[70] == "4", "\(label)")
-                #expect(dxf.header["$ACADVER"]?[1] == "AC1015", "\(label)")
+                #expect(dxf.header["$ACADVER"]?[1] == "AC1021", "\(label)")
                 #expect(dxf.header["$MEASUREMENT"]?[70] == "1", "\(label)")
                 let seed = Int(dxf.header["$HANDSEED"]?[5] ?? "", radix: 16)
                 let highest = try highestHandle(DXFWriter.string(dwg, options: option))
@@ -174,8 +174,9 @@ struct DXFWriterHeaderTests {
             .appendingPathComponent("DXFWriterHeaderTests-\(UUID().uuidString).dxf")
         defer { try? FileManager.default.removeItem(at: url) }
         try DXFWriter.write(mixed, to: url)
-        let dxf = try ReferenceDXF(contentsOf: url)
-        #expect(dxf.header["$INSUNITS"]?[70] == "4")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(text == DXFWriter.string(mixed))
+        #expect(try ReferenceDXF(text: text).header["$INSUNITS"]?[70] == "4")
     }
 
     // MARK: the rest of the output
@@ -196,7 +197,7 @@ struct DXFWriterHeaderTests {
         let text = DXFWriter.string(helper.drawing([]))
         #expect(
             text.hasPrefix(
-                "999\nSwiftJWW\n0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n"
+                "999\nSwiftJWW\n0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1021\n"
                     + "9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n9\n$HANDSEED\n5\n"
                     + "1C\n0\nENDSEC\n0\nSECTION\n2\nCLASSES\n"))
     }

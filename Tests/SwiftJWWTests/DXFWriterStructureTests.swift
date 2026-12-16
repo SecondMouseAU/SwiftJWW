@@ -3,7 +3,7 @@ import Testing
 
 @testable import SwiftJWW
 
-@Suite("DXF writer: the structure R2000 asks of a file")
+@Suite("DXF writer: the structure R2007 asks of a file")
 struct DXFWriterStructureTests {
     let header = DXFWriterHeaderTests()
     let helper = DXFWriterTests()
@@ -61,7 +61,7 @@ struct DXFWriterStructureTests {
 
     // MARK: the writer's output holds
 
-    @Test("every drawing, with every option, has the structure R2000 asks of a file")
+    @Test("every drawing, with every option, has the structure R2007 asks of a file")
     func structureHolds() throws {
         for (name, drawing) in drawings {
             for option in Self.options {
@@ -388,7 +388,7 @@ struct DXFWriterStructureTests {
         #expect(layout.contains { $0.contains("shows block record FFFF") })
     }
 
-    @Test("an R12 header variable, and a header that is not R2000, are found")
+    @Test("an R12 header variable, and a header that is not R2007, are found")
     func badHeader() throws {
         let found = try mutate { dxf in
             dxf.header.append((name: "$HANDLING", groups: [.init(code: 70, value: "1")]))
@@ -398,7 +398,7 @@ struct DXFWriterStructureTests {
             }
         }
         #expect(found.contains { $0.contains("$HANDLING") })
-        #expect(found.contains { $0.contains("AC1015") })
+        #expect(found.contains { $0.contains("AC1021") })
     }
 
     /// Sets the first group `code` of the first record `type` of `section` to `value`.
@@ -509,7 +509,7 @@ struct DXFWriterStructureTests {
     // MARK: real drawings
 
     @Test(
-        "each real drawing, written every way, has the structure R2000 asks of a file",
+        "each real drawing, written every way, has the structure R2007 asks of a file",
         .enabled(if: !Fixtures.drawings.isEmpty), arguments: Fixtures.drawings)
     func realDrawings(_ url: URL) throws {
         let name = url.deletingPathExtension().lastPathComponent

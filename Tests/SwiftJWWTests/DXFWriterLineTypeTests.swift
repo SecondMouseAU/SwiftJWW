@@ -222,8 +222,8 @@ struct DXFWriterLineTypeTests {
     func sxfNames() throws {
         let numbers = [31, 33, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55]
         let dwg = try file(numbers, slots: Self.slots)
-        let chain = DXFWriter.dxfText("1点鎖線A")
-        let double = DXFWriter.dxfText("2点鎖線A")
+        let chain = "1点鎖線A"
+        let double = "2点鎖線A"
         #expect(
             try written(dwg) == [
                 "Continuous", "dashed_spaced", "undefined", chain, double,
@@ -249,7 +249,7 @@ struct DXFWriterLineTypeTests {
     func sxfTable() throws {
         let dwg = try file([47, 46], slots: Self.slots)
         let records = try usedRecords(DXFWriter.string(dwg))
-        let chain = DXFWriter.dxfText("1点鎖線A")
+        let chain = "1点鎖線A"
         #expect(records.map { $0.text(2) } == ["undefined", chain])
         #expect(records.last?.groups[49]?.compactMap(Double.init) == [400, -56, 40, -56])
         #expect(records.last?.number(40) == 552)
@@ -266,6 +266,37 @@ struct DXFWriterLineTypeTests {
             let name = try #require(read.lineTypeName(ofEntityAt: index))
             #expect(read.lineType(named: name) != nil, "\(name)")
         }
+    }
+
+    // MARK: Japanese names, as they are
+
+    @Test("SwiftDXF reads each name as the header has it, from the table and from the entities")
+    func japaneseNames() throws {
+        let slots: [Int: (name: [UInt8], segments: [Double])] = [
+            17: (Self.chain, [400, 56, 40, 56]), 18: (Self.chain, [240, 56]),
+            19: (Self.chain + [0x20] + Self.chain, [3, 1]), 20: (Array("a b/c".utf8), [2, 1]),
+        ]
+        let text = DXFWriter.string(try file([47, 48, 49, 50], slots: slots))
+        #expect(!text.contains("\\U+"))
+        let read = try DXF.read(data: Data(text.utf8))
+        let names = ["1点鎖線A", "1点鎖線A_18", "1点鎖線A_1点鎖線A", "a_b_c"]
+        #expect(read.entities.indices.map { read.lineTypeName(ofEntityAt: $0) } == names)
+        // The record's name may be changed to be a symbol name. Its description is not.
+        #expect(
+            names.map { read.lineType(named: $0)?.description }
+                == ["1点鎖線A", "1点鎖線A", "1点鎖線A 1点鎖線A", "a b/c"])
+        #expect(read.warnings.isEmpty, "\(read.warnings)")
+    }
+
+    @Test("a line break in a name, which no value can hold, is a space")
+    func lineBreakInName() throws {
+        var dwg = try file([47], slots: [:])
+        dwg.sxfLineTypes = [.init(number: 47, name: "a\r\nb\u{2028}c", segments: [1, 1])]
+        let text = DXFWriter.string(dwg)
+        #expect(DXFStructureCheck(try RawDXF(text: text)).violations == [])
+        let read = try DXF.read(text: text)
+        #expect(read.lineTypeName(ofEntityAt: 0) == "a__b_c")
+        #expect(read.lineType(named: "a__b_c")?.description == "a  b c")
     }
 
     // MARK: dimensions and blocks

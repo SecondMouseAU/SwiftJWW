@@ -8,6 +8,8 @@ struct DXFLineTypes {
     /// What a record of the `LTYPE` table holds.
     struct LineType: Equatable {
         var name: String
+        /// For an SXF line type the header's name as it was decoded, which ``name`` may not be, and
+        /// for any other a few words of the writer's.
         var description: String
         /// Dash (positive) and gap (negative) lengths in millimetres of paper, empty when solid.
         var pattern: [Double]
@@ -69,7 +71,8 @@ struct DXFLineTypes {
             // As the export does, a name an earlier record has takes "_" and the header's slot.
             while taken.contains(name.lowercased()) { name += "_\(defined.number - 30)" }
             taken.insert(name.lowercased())
-            types[defined.number] = LineType(name: name, description: "", pattern: pattern)
+            types[defined.number] = LineType(
+                name: name, description: defined.name, pattern: pattern)
         }
     }
 
@@ -83,7 +86,10 @@ struct DXFLineTypes {
         let refused = Set("<>/\\\":;?*|,=` ".unicodeScalars)
         var out = String.UnicodeScalarView()
         for scalar in name.unicodeScalars {
-            out.append(refused.contains(scalar) || scalar.value < 0x20 ? "_" : scalar)
+            let held =
+                !refused.contains(scalar) && scalar.value >= 0x20
+                && !DXFWriter.lineBreaks.contains(scalar)
+            out.append(held ? scalar : "_")
         }
         return String(out)
     }

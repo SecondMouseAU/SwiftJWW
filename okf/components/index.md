@@ -15,18 +15,19 @@ timestamp: 2026-12-16
   (`Drawing.sxfLineTypes`), expands blocks, counts the solid fills it skips (at the top level and in
   each block definition), reads or recovers dimensions as one object, and converts the drawing to
   DXF, where every entity names its line type with the names of Jw_cad's own export (`docs/index.md`,
-  "Line types", says which numbers are not checked against it). The DXF is R2000 (`$ACADVER`
-  `AC1015`; 2.0.0 and earlier declared R12), with
+  "Line types", says which numbers are not checked against it). The DXF is R2007 (`$ACADVER`
+  `AC1021`) and UTF-8, with Japanese names and text as decoded (2.1.0 and 2.2.0 declared R2000 and
+  escaped them; 2.0.0 and earlier declared R12). It has
   the least structure `ezdxf`'s notes list for one: a `HEADER` with `$INSUNITS` 4 (millimetres: real
   ones with full-size coordinates, paper ones at the drawn scale without), `$MEASUREMENT` 1 and a
   `$HANDSEED`; a `CLASSES` section; the nine tables with their `BLOCK_RECORD`s; handles, owners and
   subclass markers on every record; layers named `<group>-<layer>` in hexadecimal with a `LAYER`
   table; dimension records as `DIMENSION` entities; an `OBJECTS` section with two layouts; and
   options to write full-size coordinates and to write recovered dimensions as `DIMENSION`s, with a
-  report of them. Tests check the structure on the raw group codes, and `ezdxf` 1.4.5's audit finds
-  nothing; every reader that was run reads the same entities as from the R12 file, but LibreOffice
-  Draw does not draw `ELLIPSE` under any version, and AutoCAD, ODA, BricsCAD and eDrawings were not
-  run (`docs/index.md`, "Header and unit" and "Readers run on the DXF").
+  report of them. Tests check the structure on the raw group codes. GDAL needs
+  `DXF_ENCODING=UTF-8` for the Japanese, LibreOffice Draw does not draw `ELLIPSE` under any version,
+  and AutoCAD, ODA, BricsCAD and eDrawings were not run (`docs/index.md`, "Text encoding", "Header
+  and unit" and "Readers run on the DXF").
 - **`JWW.Point`, `JWW.Drawing.Counts`, `JWW.BlockDef` and `JWW.Drawing`** (in `SwiftJWW`): the model
   values, with public initializers, so code outside the module can build a drawing in memory with a
   plain `import SwiftJWW`. A `Drawing` or `BlockDef` is built from its `entities` or from its

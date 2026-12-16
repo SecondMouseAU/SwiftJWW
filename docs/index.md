@@ -274,7 +274,7 @@ not one of them.
 
 ### Header and unit
 
-The file opens with a `HEADER` section that declares `$ACADVER` `AC1015` (R2000), `$INSUNITS` `4`
+The file opens with a `HEADER` section that declares `$ACADVER` `AC1021` (R2007), `$INSUNITS` `4`
 (millimetres), `$MEASUREMENT` `1` (metric, as millimetres are) and `$HANDSEED`. Jw_cad draws in
 millimetres, so a reader gets the unit from the file instead of assuming it, and `SwiftDXF` reports a
 version instead of an empty one.
@@ -289,18 +289,19 @@ non-unique handles on drawings with blocks. R13 and later always have handles, s
 (`ezdxf` lists it for R12 only, and Autodesk's header reference does not have it); 2.0.0 wrote
 `$HANDLING` `1` under `AC1009`.
 
-**What the version says.** `AC1015` is R2000, and the file has the structure that Autodesk's
-reference and `ezdxf`'s file structure notes give for it (below). The three things R12 does not have
-are native there: `ELLIPSE` (R13 and later), `$INSUNITS` and `$MEASUREMENT` (R2000 and later in
-`ezdxf`'s header table) and the `\U+XXXX` text escape, which writers of R2000 use for a character
-outside the code page of the file (`ezdxf` and LibreCAD's `libdxfrw` both write it at R2000, see
-[Readers run on the DXF](#readers-run-on-the-dxf)). 2.0.0 declared `AC1009`, the version Jw_cad's
-own export declares, with the structure of R12 and those three on top of it
-([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)).
+**What the version says.** `AC1021` is R2007, the first version whose DXF is UTF-8
+([Text encoding](#text-encoding)). 2.1.0 and 2.2.0 declared `AC1015` (R2000) and escaped each
+character outside ASCII as `\U+XXXX`; 2.0.0 declared `AC1009`, the version Jw_cad's own export
+declares, with the structure of R12
+([#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)). `ELLIPSE` (R13 and later), `$INSUNITS`
+and `$MEASUREMENT` (R2000 and later in `ezdxf`'s header table) are native at this version.
 
-What R2000 asks of the structure, and what the writer writes for it:
+No source read asks more structure of an R2007 file than of an R2000 one. `ezdxf`'s file structure
+notes give one list of sections and tables for R13 and later, and the minimal `AC1021` file in its
+repository (`examples_dxf/Minimal_DXF_AC1021.dxf`) has the same sections and nine tables, and no
+object that R2007 added. The structure:
 
-| R2000 asks for | The writer writes |
+| R13 and later ask for | The writer writes |
 |---|---|
 | a handle (5) and an owner (330) on every record, with `$HANDSEED` above them | handles counted in the order the file is built, and the owner of each record ([Layers and handles](#layers-and-handles)) |
 | a subclass marker (100) per class of each record | `AcDbEntity` and the entity's own markers; `AcDbSymbolTable` and `AcDbSymbolTableRecord` with the table record's own; `AcDbBlockBegin` and `AcDbBlockEnd` on `BLOCK` and `ENDBLK` |
@@ -311,6 +312,11 @@ What R2000 asks of the structure, and what the writer writes for it:
 | the `OBJECTS` section with the root dictionary and `ACAD_GROUP`, and from R2000 the layouts | the root dictionary with `ACAD_GROUP` (empty) and `ACAD_LAYOUT`, and the `Model` and `Layout1` layouts, each pointing at its block record and named by it |
 | a `CLASSES` section, which may be empty | one class, `LAYOUT`, for the layout objects |
 
+Records the writer already has gained groups after R2000. Autodesk's reference lists them and `ezdxf`
+writes them with defaults, and so does the writer: on each `BLOCK_RECORD` 70 `0` (no insert unit of
+its own), 280 `1` (explodable) and 281 `0` (may be scaled unevenly), which `ezdxf` writes from R2007,
+and on the `CLASS` 91 `2`, the number of its objects, which it writes from R2004.
+
 The values of the `Standard` dimension style, of the two layouts (A3 paper, in millimetres) and of
 the `Standard` text style (font file `txt`) are the ones `ezdxf` 1.4.5 writes for them.
 
@@ -318,7 +324,7 @@ the `Standard` text style (font file `txt`) are the ones `ezdxf` 1.4.5 writes fo
 drawn from (group 2), and the writer has always written that block. `ezdxf`'s notes on the entity say
 the block is mandatory for AutoCAD ("otherwise AutoCAD will not open the DXF document") and that
 BricsCAD draws the dimension itself when the block is missing, so the file is not short of it under
-R2000. The block holds the Jw_cad lines, points and text, not the dimension picture AutoCAD writes
+R2007. The block holds the Jw_cad lines, points and text, not the dimension picture AutoCAD writes
 (arrow blocks, `MTEXT`), and the writer does not write that picture: what AutoCAD shows for such a
 block is not known, since it was not run. The reader side of the same limit is
 [SwiftDXF#50](https://github.com/SecondMouseAU/SwiftDXF/issues/50), which does not yet give a consumer
@@ -326,16 +332,18 @@ the block name.
 
 **What is checked, and what is not.** The structure above is held by tests that read the raw group
 codes of the output ([Tests of the output](#tests-of-the-output)), and the output of the four real
-drawings passes `ezdxf` 1.4.5's audit with no error and no fix. AutoCAD, ODA, BricsCAD and eDrawings
-were not run, so nothing here is shown to open in AutoCAD. The structure is what Autodesk's DXF
+drawings, as 2.1.0 wrote it under `AC1015`, passed `ezdxf` 1.4.5's audit with no error and no fix;
+the audit was not run on the `AC1021` output. AutoCAD, ODA, BricsCAD and eDrawings were not run, so
+nothing here is shown to open in AutoCAD. The structure is what Autodesk's DXF
 reference and `ezdxf`'s file structure notes give for a file of R13 or later, and the values of the
 `Standard` styles and of the layouts are those `ezdxf` writes. It is the least those notes list, not
 what `ezdxf` or AutoCAD write: `VPORT` is empty (`ezdxf` writes an `*Active` record), and the writer
 leaves out the `Defpoints` layer, the other entries of the root dictionary with their objects
 (`ACAD_COLOR`, `ACAD_MATERIAL`, `ACAD_MLEADERSTYLE`, `ACAD_MLINESTYLE`, `ACAD_PLOTSETTINGS`,
 `ACAD_PLOTSTYLENAME`, `ACAD_SCALELIST`, `ACAD_TABLESTYLE`, `ACAD_VISUALSTYLE`), the lineweight and
-plot style groups of a layer, the 14 other classes `ezdxf` lists, and the header variables beyond the
-four above. Whether AutoCAD opens the file without them, or repairs it, is not known.
+plot style groups of a layer, the material handle of a layer (347) and the variables of a dimension
+style that R2007 added, the 14 other classes `ezdxf` lists, and the header variables beyond the four
+above. Whether AutoCAD opens the file without them, or repairs it, is not known.
 
 The unit is millimetres whatever the options, and what a coordinate measures differs:
 
@@ -347,12 +355,29 @@ The unit is millimetres whatever the options, and what a coordinate measures dif
 Without `fullSize`, the scale of the layer group ([Scale](#scale), `Drawing.layerGroups`) turns a
 length into a real one. With it, a layer group with no usable scale is still written as drawn.
 
+### Text encoding
+
+The file is UTF-8, with no byte order mark. Every string from the JWW (text, dimension labels, layer
+names, line type names) is written as it was decoded from CP932, with no escape and no translation;
+a line break, which would end the value, is written as a space. `DXFWriter.write(_:to:options:)` and
+`jww2dxf` write UTF-8, and a caller that takes the text of `DXFWriter.string(_:options:)` must encode
+it as UTF-8 too.
+
+No `$DWGCODEPAGE` is written. A reader has to take the encoding from `$ACADVER`, as `SwiftDXF`,
+`ezdxf` and `libdxfrw` do for `AC1021` and later. One that takes it from `$DWGCODEPAGE`, or reads a
+code page of its own, shows the Japanese as other characters; [GDAL does](#the-utf-8-output).
+
+2.1.0 and 2.2.0 wrote each character outside ASCII as a `\U+XXXX` escape. `SwiftDXF` 0.6.1 decodes it
+in the string of a `TEXT` and not in a name, so a line type named 1点鎖線A reached its caller as a
+string of codes. The escape is gone, and there is no option to bring it back.
+
 ### Readers run on the DXF
 
 These readers were run on the three things in the output of 2.0.0 that Autodesk's R12 reference does
-not list: `ELLIPSE`, `$INSUNITS` and `\U+XXXX` text escapes. That output declared `AC1009`; the
-declared version is `AC1015` now, in which all three are native, and [the same readers on the R2000
-output](#the-r2000-output) follow the results below, which are kept as they were taken. The test
+not list: `ELLIPSE`, `$INSUNITS` and `\U+XXXX` text escapes. That output declared `AC1009`. The writer
+then declared `AC1015` ([the R2000 output](#the-r2000-output)) and declares `AC1021` now, with UTF-8
+in place of the escapes ([the UTF-8 output](#the-utf-8-output)). The results below are kept as they
+were taken. The test
 files were a five-entity file in the writer's format, with `$ACADVER` set to each of `AC1009`,
 `AC1012`, `AC1014`, `AC1015`, `AC1018`, `AC1021`, `AC1024`, `AC1027` and `AC1032`, and the writer's
 output for `ec01`, a TECS drawing with blocks and 25 `ELLIPSE`s. The five-entity file has:
@@ -418,7 +443,7 @@ read, not run, and LibreCAD itself was not run (only the `libdxfrw` it bundles, 
 #### The R2000 output
 
 The same readers were run again on the writer's output with `$ACADVER` `AC1015` and the structure of
-[Header and unit](#header-and-unit), on the five-entity file as the writer writes it now and on the
+[Header and unit](#header-and-unit), as 2.1.0 wrote it: on the five-entity file in that form and on the
 four real drawings (`2120`, `dd12`, `eitakyouta_3` and `tecs-blocks/ec01`), each drawn, at full size,
 and each of those with `recoversDimensions` (16 files, 17 with the five-entity one). Each is
 compared with the output of 2.0.0 for the same drawing and options.
@@ -437,6 +462,23 @@ were not run on either output, so nothing is shown to open in AutoCAD. What `lib
 do with an R2000 file is known only from the earlier run, in which both read the same five-entity
 file under `AC1015` as under `AC1009`.
 
+#### The UTF-8 output
+
+Readers of the output as it is written now, `AC1021` with the Japanese as UTF-8:
+
+| Reader | Result |
+|---|---|
+| `SwiftDXF` 0.6.1 (ran) | 293 real drawings, each written as drawn and at full size (586 files): the name and description of every SXF line type, the line type name of each of the 141,884 entities that have a Japanese one, and each of the 22,586 texts (18,408 with Japanese in them) are the JWW's, scalar for scalar; no warning |
+| LibreDWG 0.15 (ran, `dxf2dwg` then `dwg2dxf`) | on 8 files (four real drawings, each as drawn and at full size) the line type names and descriptions, each entity's line type name and the text come back unchanged |
+| LibreOffice Draw 26.8.3.1 (ran, headless to SVG) | the Japanese text of one real drawing at full size is read; line type names were not checked |
+| GDAL OGR 3.13.3, the copy in QGIS 4.4.0 (ran, `ogrinfo`) | 6,145 features from one real drawing at full size, as from the R2000 output. It takes the encoding from `$DWGCODEPAGE`, not `$ACADVER`, and with none reads the UTF-8 as ISO-8859-1, so names and text are garbled. With the configuration option `DXF_ENCODING=UTF-8`, or the open option `ENCODING=UTF-8`, both are right |
+| OpenSCAD 2026.10.11 (ran, `import()` to SVG) | the same SVG from one real drawing at full size as from that file relabelled `AC1015` |
+| `libdxfrw`, as LibreCAD bundles it (source read, not run) | reads `AC1021` and later as UTF-8, whatever `$DWGCODEPAGE` says |
+| `ezdxf` (documentation and source read, not run) | reads `AC1021` and later as UTF-8 |
+
+AutoCAD, ODA, BricsCAD, eDrawings, Shapr3D, Jw_cad, Inkscape and assimp were not run on it, so
+nothing is shown to open in AutoCAD.
+
 ### Layers and handles
 
 A layer is named `<group>-<layer>` with both numbers in hexadecimal, the convention of Jw_cad's own
@@ -445,7 +487,8 @@ longer share layers. A `TABLES` section holds the `LAYER` table of layer `0` and
 entities use, which take the `Continuous` linetype the `LTYPE` table lists with `ByBlock` and
 `ByLayer`; an entity names its own ([Line types](#line-types)). A layer that has a JWW name carries it as its description, in the `AcAecLayerStandard`
 extended data AutoCAD keeps layer descriptions in (so `0-E` is described as 寸法, "dimensions").
-2.0.0 named the linetype `CONTINUOUS`; R2000 files and the readers of them spell it `Continuous`.
+2.0.0 named the linetype `CONTINUOUS`; files of R13 and later, and their readers, spell it
+`Continuous`.
 
 `DXFWriter.layerName(group:layer:)` gives the name the writer uses for a JWW layer, so a consumer can
 name the layer of a JWW element the way the DXF does.
@@ -527,12 +570,19 @@ export each record has the name the rules below give the header's slot, and the 
 writer takes the name and the lengths from there, as the export does, so the same number can be a
 different line type in another file. A space becomes `_` (the export writes `dashed spaced` as
 `dashed_spaced`), and so do the characters a DXF symbol name cannot hold. A name outside ASCII is
-written as `\U+XXXX` escapes, the same in the table and in group 6; a reader that does not decode
-escapes in names (`SwiftDXF` 0.6.1 does not) gives them as written. A name that an earlier record has,
+written as it is ([Text encoding](#text-encoding)). A name that an earlier record has,
 without regard to case, takes `_` and the header's slot (`number - 30`), as in the export, so the
 second of two types with one name is told from the first. Two rules do not copy the export: a
 pattern with no name is called `JWW<number>` (the export calls it `_`), and an SXF number that
 `sxfLineTypes` gives neither a name nor a pattern, or does not list, is written as `Continuous`.
+
+**The header's name is kept.** The record's name (group 2, and group 6 of the entities) is a symbol
+name, so it may be changed as above. The record's description (group 3) is the header's name as it was
+decoded from CP932, with nothing changed or translated. Only a line type that an entity uses has a
+record; `sxfLineTypes` has every one the header names. What is not kept: a line break, which no value
+can hold, is a space; a reader that trims values (`SwiftDXF` does) drops spaces at the two ends of a
+description; and a slot with no pattern whose name is `continuous`, in any case, is written as
+`Continuous`, with no record of its own.
 
 **A consumer that finds centre lines by name** finds `CENTER1`, `CENTER2`, `PHANTOM1` and `PHANTOM2`.
 It does not find the SXF names, which are Japanese for the user's own types (`1点鎖線` is a chain line
@@ -556,11 +606,11 @@ the write-target group's, as in the export.
 ### Tests of the output
 
 The tests read the raw group codes of the writer's output (`RawDXF`, which keeps the order of the
-groups of a record) and check what R2000 asks of it (`DXFStructureCheck`): every record has a unique
+groups of a record) and check what R2007 asks of it (`DXFStructureCheck`): every record has a unique
 handle and `$HANDSEED` is above them; every owner names a record of the right kind (entities in model
 space the `*Model_Space` block record, entities in a block that block's record, table records their
 table, layouts the layout dictionary); every `BLOCK` has a `BLOCK_RECORD` and the reverse; the nine
-tables are there in order with the names R2000 needs and a count that matches; the `OBJECTS` section
+tables are there in order with the names R2007 needs and a count that matches; the `OBJECTS` section
 has the root dictionary, `ACAD_GROUP` and both layouts; each record has its subclass markers in order
 and its groups after the marker they belong to. The check also runs on every real drawing in
 `SWIFTJWW_FIXTURES`, written each of the four ways, and tests that break a good file one way at a
@@ -688,8 +738,8 @@ Block definitions are exposed on `Drawing.blocks` (keyed by number) and emitted 
 group scale only when `Options.fullSize` is set.
 
 **Text encoding.** JWW stores text as **CP932 (Shift-JIS)** bytes; `Entity.text` carries the `string`
-decoded at read time with the system's CoreFoundation encoding tables, and the DXF writer emits
-non-ASCII as `\U+XXXX` escapes. That is reliable on Apple platforms; on Linux
+decoded at read time with the system's CoreFoundation encoding tables, and the DXF writer writes it
+as UTF-8 ([Text encoding](#text-encoding)). The decoding is reliable on Apple platforms; on Linux
 (swift-corelibs-Foundation) CP932 may be unavailable, so Japanese text may not decode while the
 geometry still converts.
 

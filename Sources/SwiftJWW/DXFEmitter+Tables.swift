@@ -4,7 +4,7 @@ extension DXFEmitter {
     /// The dimension style every `DIMENSION` names and the `DIMSTYLE` table holds.
     static let dimensionStyleName = "Standard"
 
-    /// The `LTYPE` records: the two R2000 needs for entities that take their line type from the
+    /// The `LTYPE` records: the two R2007 needs for entities that take their line type from the
     /// layer or the block, the solid line the layers use, then each other line type the entities
     /// use, in the order of the JWW numbers.
     private var lineTypeRecords: [DXFLineTypes.LineType] {
@@ -13,7 +13,7 @@ extension DXFEmitter {
         } + [DXFLineTypes.continuous] + usedLineTypes.sorted().map { lineTypes[$0] }
     }
 
-    /// The `TABLES` section: the tables R2000 needs, the layers and line types the entities use and
+    /// The `TABLES` section: the tables R2007 needs, the layers and line types the entities use and
     /// the block records of every block written.
     ///
     /// A layer with a JWW name carries it as its description, in the extended data AutoCAD keeps
@@ -31,9 +31,11 @@ extension DXFEmitter {
                 "LTYPE", table: ltype, subclass: "AcDbLinetypeTableRecord",
                 name: DXFWriter.dxfText(type.name))
             let length = type.pattern.reduce(0) { $0 + abs($1) }
-            s += "70\n0\n3\n\(type.description)\n72\n65\n73\n\(type.pattern.count)\n"
+            // Group 3 of an SXF line type is the header's name, which may be Japanese.
+            s += "70\n0\n3\n\(DXFWriter.dxfText(type.description))\n"
+            s += "72\n65\n73\n\(type.pattern.count)\n"
             s += "40\n\(type.pattern.isEmpty ? "0.0" : DXFWriter.number(length))\n"
-            // 74 is 0 for a plain dash or gap, which R2000 asks for after each.
+            // 74 is 0 for a plain dash or gap, which R13 and later ask for after each.
             for element in type.pattern { s += "49\n\(DXFWriter.number(element))\n74\n0\n" }
         }
         s += "0\nENDTAB\n"
@@ -81,7 +83,8 @@ extension DXFEmitter {
             s += record(
                 "BLOCK_RECORD", table: recordTable, subclass: "AcDbBlockTableRecord",
                 name: block.name, handle: block.handle)
-            s += "340\n\(block.layout)\n"
+            // Then R2007's groups: no insert unit of its own, explodable, scaled unevenly at will.
+            s += "340\n\(block.layout)\n70\n0\n280\n1\n281\n0\n"
         }
         return s + "0\nENDTAB\n0\nENDSEC\n"
     }

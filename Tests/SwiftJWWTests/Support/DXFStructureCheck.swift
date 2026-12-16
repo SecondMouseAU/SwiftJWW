@@ -1,6 +1,6 @@
 import Foundation
 
-/// What R2000 asks of the structure of a DXF, checked on its raw group codes.
+/// What R2007 asks of the structure of a DXF, checked on its raw group codes.
 ///
 /// The invariants are those of Autodesk's DXF reference for R2000 and of `ezdxf`'s notes on the
 /// file structure (`DXF Internals`): every record has a unique handle; every owner (group 330)
@@ -17,7 +17,7 @@ struct DXFStructureCheck {
     private let blockList: [Block]
     private let entityList: [RawDXF.Record]
 
-    /// The tables of R2000 in the order they are written.
+    /// The tables of R2007 in the order they are written.
     static let tableOrder = [
         "VPORT", "LTYPE", "LAYER", "STYLE", "VIEW", "UCS", "APPID", "DIMSTYLE", "BLOCK_RECORD",
     ]
@@ -108,7 +108,7 @@ struct DXFStructureCheck {
     }
 
     private mutating func checkHeader() {
-        if dxf.variable("$ACADVER", 1) != "AC1015" { fail("$ACADVER is not AC1015") }
+        if dxf.variable("$ACADVER", 1) != "AC1021" { fail("$ACADVER is not AC1021") }
         if dxf.variable("$INSUNITS", 70) != "4" { fail("$INSUNITS is not 4") }
         if dxf.variable("$MEASUREMENT", 70) != "1" { fail("$MEASUREMENT is not 1") }
         if dxf.variable("$HANDLING", 70) != nil { fail("$HANDLING is an R12 variable") }
@@ -322,6 +322,9 @@ struct DXFStructureCheck {
         for record in blockRecords {
             if record.first(340) == nil {
                 fail("block record \(record.name ?? "") has no layout group")
+            }
+            if [70, 280, 281].contains(where: { record.first($0) == nil }) {
+                fail("block record \(record.name ?? "") lacks R2007's groups")
             }
         }
     }

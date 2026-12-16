@@ -131,9 +131,10 @@ groups 13 and 14, rotation as group 50) with its drawn parts in the anonymous bl
 record from a file older than 4.20, which has no measured points, is written as its drawn parts.
 `Drawing.entities` holds a record as its decomposed parts.
 **Text is decoded to Unicode at read time** (`Entity.text.string`) from the file's CP932 (Shift-JIS)
-bytes via `JWW.decodeCP932`, and the DXF writer emits non-ASCII as `\U+XXXX` escapes, so the text does
-not depend on a code page. A reader that decodes the escape shows the Japanese text (which readers
-were run, and what each did, is in [Readers run on the DXF](docs/index.md#readers-run-on-the-dxf)).
+bytes via `JWW.decodeCP932`, and the DXF writer writes it as UTF-8, with no escapes: text, layer names
+and line type names are in the file as they were decoded. A reader has to take the encoding from
+`$ACADVER`, as `SwiftDXF`, `ezdxf` and `libdxfrw` do; GDAL needs `DXF_ENCODING=UTF-8` ([Text
+encoding](docs/index.md#text-encoding)).
 (CP932 decoding uses CoreFoundation, which is reliable on Apple platforms; on Linux it falls back and
 Japanese may not decode, but geometry still converts.)
 
@@ -166,17 +167,16 @@ factors, so its members follow the group of the insert, not their own.
 `$MEASUREMENT` 1, so a reader does not have to assume the unit. It is millimetres with or without
 `fullSize`: with it the coordinates are real millimetres (a layer group with no usable scale stays as
 drawn), and without it they are millimetres of paper at the drawn scale (a length times the scale of
-its layer group is the real one). It declares `$ACADVER` `AC1015` (R2000), with a `$HANDSEED` above
+its layer group is the real one). It declares `$ACADVER` `AC1021` (R2007), with a `$HANDSEED` above
 every handle, and the file has the structure `ezdxf`'s notes give for an R13-or-later file: a handle
 and an owner on every record, subclass markers, a `BLOCK_RECORD` for every block, the nine tables, the
-`OBJECTS` section with two layouts and a `CLASSES` section, and little more. `ELLIPSE`, `$INSUNITS` and the `\U+XXXX` text escape are
-native to R2000. Releases up to 2.0.0 declared `AC1009` (R12) over the same entities and those three,
-so `drawing.version` and every handle differ from them (see [Header and
-unit](docs/index.md#header-and-unit)). The output was read by `SwiftDXF`, `ezdxf` (whose audit finds
-nothing), GDAL, OpenSCAD, assimp and LibreOffice Draw, and each reads the same entities as from the
-R12 file, but LibreOffice Draw does not draw `ELLIPSE` under any version. AutoCAD, ODA, BricsCAD and
-eDrawings were not run, so the output is not shown to open in AutoCAD. [Readers run on the
-DXF](docs/index.md#readers-run-on-the-dxf) gives the results.
+`OBJECTS` section with two layouts and a `CLASSES` section, and little more. R2007 is the first
+version whose DXF is UTF-8. 2.1.0 and 2.2.0 declared `AC1015` (R2000), and releases up to 2.0.0
+`AC1009` (R12), so `drawing.version` differs from theirs (see [Header and
+unit](docs/index.md#header-and-unit)). This output was read by `SwiftDXF`, LibreDWG, LibreOffice
+Draw, GDAL and OpenSCAD; LibreOffice Draw does not draw `ELLIPSE` under any version. AutoCAD, ODA,
+BricsCAD and eDrawings were not run, so the output is not shown to open in AutoCAD. [Readers run on
+the DXF](docs/index.md#readers-run-on-the-dxf) gives the results.
 
 ## Validation
 

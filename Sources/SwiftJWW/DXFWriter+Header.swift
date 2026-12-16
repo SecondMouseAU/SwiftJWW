@@ -1,9 +1,9 @@
 import Foundation
 
 extension DXFWriter {
-    /// The `$ACADVER` the `HEADER` declares: R2000, in which `ELLIPSE`, `$INSUNITS` and the
-    /// `\U+XXXX` text escape are all native.
-    static let versionName = "AC1015"
+    /// The `$ACADVER` the `HEADER` declares: R2007, the first version whose file is UTF-8, so a
+    /// Japanese name or text is written as it is.
+    static let versionName = "AC1021"
 
     /// The `$INSUNITS` code the `HEADER` declares: 4, millimetres.
     static let insertionUnits = 4

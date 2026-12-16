@@ -226,7 +226,7 @@ struct DXFEmitter {
             p(40, num(height > 0 ? height : 2.5))
             p(1, DXFWriter.dxfText(string))
             if abs(angleRad) > 1e-9 { p(50, num(angleRad * deg)) }
-            // R2000 closes a TEXT with a second marker, ahead of the vertical alignment it omits.
+            // R13 and later close a TEXT with a second marker, ahead of the vertical alignment it omits.
             p(100, "AcDbText")
 
         case .insert(let def, let at, let scaleX, let scaleY, let rotationRad, let layer, let color):
