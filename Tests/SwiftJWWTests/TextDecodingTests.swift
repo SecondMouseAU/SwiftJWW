@@ -21,6 +21,12 @@ struct TextDecodingTests {
         #expect(JWW.decodeCP932(sunpou) == "寸法")
     }
 
+    @Test("the IBM extension lead bytes, FA to FC, are read in a string with a bad byte")
+    func extensionLeadBytes() {
+        // Characters common in Japanese names, which a lead byte range ending at EF would lose.
+        #expect(JWW.decodeCP932([0xFB, 0xFC, 0xFA, 0xB1, 0xFF]) == "髙﨑\u{FFFD}")
+    }
+
     @Test("a block's Japanese name is read as CP932")
     func blockName() throws {
         let drawing = try JWW.read(data: file(blockName: buhin + Array("@@SfigorgFlag@@4".utf8)))
