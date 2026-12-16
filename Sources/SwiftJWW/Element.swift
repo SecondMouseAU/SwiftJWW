@@ -7,6 +7,11 @@ extension JWW {
     /// line type, colour and pen width, and, for an object produced by block expansion, the chain of
     /// block references it came from.
     public struct Element: Sendable {
+        /// The geometry.
+        ///
+        /// A dimension record read from a file also keeps the line type of each of its parts, by
+        /// position. An element made with an initializer has none, and ``DXFWriter`` then gives
+        /// every part the element's own, as it does when the number of parts has changed.
         public var entity: Entity
         public var attributes: Attributes
         /// The block references this element was expanded from, outermost first, or none.

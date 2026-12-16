@@ -9,8 +9,10 @@ the UTC date is the day before. Changes that can stop existing code compiling ar
 
 **The DXF names each entity's line type** ([#56](https://github.com/SecondMouseAU/SwiftJWW/issues/56)).
 The reader kept each object's line type and `DXFWriter` never wrote it, so centre lines, dashed lines
-and solid lines were the same in the DXF. Additive: no public signature changes, so the release that
-carries it is a minor one.
+and solid lines were the same in the DXF. Additive, so the release that carries it is a minor one. The
+one change to an existing public signature is that the two `Drawing` initializers gain a parameter with a
+default: calls compile as before, and code that takes one as a function value by its old signature does
+not.
 
 - Every entity, in model space and in a block, names its line type in group 6, and the `LTYPE` table has
   a record with its pattern for each one used. A solid line is `Continuous`; the others take the names

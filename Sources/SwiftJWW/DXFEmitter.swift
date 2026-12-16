@@ -108,12 +108,9 @@ struct DXFEmitter {
             return
         }
         // A part read from a file has its own line type; otherwise it takes the record's.
+        let own = element.partLineTypes.count == parts.count ? element.partLineTypes : []
         let members: [Member] = parts.enumerated().map { index, part in
-            let own = element.partLineTypes
-            return (
-                part.scaled(by: scale),
-                own.indices.contains(index) ? own[index] : attributes.lineType
-            )
+            (part.scaled(by: scale), own.isEmpty ? attributes.lineType : own[index])
         }
         if let record = JWW.Dimension(element), let dimension = DXFDimension(record: record) {
             emitDimension(

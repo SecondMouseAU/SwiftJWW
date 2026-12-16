@@ -50,16 +50,31 @@ struct DXFWriterLineTypeTests {
         #expect(read.warnings.isEmpty, "\(read.warnings)")
     }
 
+    /// Jw_cad's own line types as its DXF export names and draws them.
+    static let exported: [(Int, String, [Double])] = [
+        (1, "Continuous", []), (2, "DASHED1", [1.25, -1.25]), (3, "DASHED2", [2.5, -2.5]),
+        (4, "DASHED3", [3.75, -1.25]), (5, "CENTER1", [6.25, -1.25, 1.25, -1.25]),
+        (6, "CENTER2", [12.5, -2.5, 2.5, -2.5]),
+        (7, "PHANTOM1", [3.25, -1.25, 1.25, -1.25, 1.25, -1.25]),
+        (8, "PHANTOM2", [10, -2.5, 1.25, -2.5, 1.25, -2.5]), (9, "DOT", [0.625, -1.875]),
+        (11, "RAND1", [1, -2, 3, -4]), (12, "RAND2", [2, -3, 4, -5]),
+        (13, "RAND3", [3, -4, 5, -6]), (14, "RAND4", [4, -5, 6, -7]),
+        (15, "RAND5", [5, -6, 7, -8]), (16, "LONG1", [32.5, -2.5, 2.5, -2.5]),
+        (17, "LONG2", [30, -2.5, 1.25, -2.5, 1.25, -2.5]), (18, "LONG3", [37.5, -2.5]),
+        (19, "LONG4", [75, -5]),
+    ]
+
     @Test(
-        "each of Jw_cad's numbers has the name of its DXF export",
-        arguments: [
-            (1, "Continuous"), (2, "DASHED1"), (3, "DASHED2"), (4, "DASHED3"), (5, "CENTER1"),
-            (6, "CENTER2"), (7, "PHANTOM1"), (8, "PHANTOM2"), (9, "DOT"), (11, "RAND1"),
-            (12, "RAND2"), (13, "RAND3"), (14, "RAND4"), (15, "RAND5"), (16, "LONG1"),
-            (17, "LONG2"), (18, "LONG3"), (19, "LONG4"),
-        ])
-    func standardNames(number: Int, name: String) throws {
-        #expect(try written(helper.drawing([line(number)])) == [name])
+        "each of Jw_cad's numbers has the name and pattern of its DXF export",
+        arguments: exported)
+    func standardTypes(number: Int, name: String, pattern: [Double]) throws {
+        let text = DXFWriter.string(helper.drawing([line(number)]))
+        #expect(try ReferenceDXF(text: text).entities.map(\.lineType) == [name])
+        let record = try #require(
+            try ReferenceDXF(text: text).tableRecords.first {
+                $0.type == "LTYPE" && $0.text(2) == name
+            })
+        #expect((record.groups[49] ?? []).compactMap(Double.init) == pattern)
     }
 
     @Test(
@@ -313,6 +328,9 @@ struct DXFWriterLineTypeTests {
         #expect(try written(helper.drawing([element])) == ["DOT", "DOT"])
         element.partLineTypes = [2, 5]
         #expect(try written(helper.drawing([element])) == ["DASHED1", "CENTER1"])
+        // Line types kept for another number of parts are not handed out by position.
+        element.partLineTypes = [2]
+        #expect(try written(helper.drawing([element])) == ["DOT", "DOT"])
     }
 
     @Test("a rebuilt dimension keeps each piece's line type and takes its dimension line's")

@@ -544,7 +544,8 @@ names the element's on every entity, `Continuous` for the 100 of an arrow point.
 writes lines of number 9 on a layer called `ADD_LINE`; the writer keeps them on their own layer.
 
 **Dimensions.** A `DIMENSION` from a record names the record's line type, and each part in its block
-the part's own. One rebuilt from loose pieces names its dimension line's line type (solid when it has
+the part's own. The reader keeps those by position and no initializer takes them, so an element made
+by hand, or made again from a record's entity, gives every part its own line type. One rebuilt from loose pieces names its dimension line's line type (solid when it has
 none), since the line type of a text draws nothing, and each piece keeps its own.
 
 **The scale of the patterns.** They are in millimetres of paper, which is what the coordinates are
